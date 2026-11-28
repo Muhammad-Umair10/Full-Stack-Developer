@@ -54,7 +54,6 @@ const projectsData: Project[] = [
     isFeatured: true,
     description: "Corporate web portal for medical billing and revenue cycle management, designed for high conversion, clean navigation, and fast performance.",
     image: "/assets/ethicaRcm.png",
-    liveUrl: "https://ethicarcmservices.com/",
     tags: ["WordPress", "Elementor Pro", "CSS3", "SEO Optimization"],
   },
    {

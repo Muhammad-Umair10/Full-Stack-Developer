@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Review {
+  id             String   @id @default(cuid())
+  clientName     String
+  role           String
+  company        String
+  projectType    String
+  rating         Int      @default(5)
+  quote          String   @db.Text
+  metricBadge    String?
+  avatarInitials String
+  approved       Boolean  @default(false)
+  featured       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  title       String
+  category    String
+  description String   @db.Text
+  metrics     String
+  tech        String // JSON string array e.g. '["Next.js","Prisma"]'
+  liveUrl     String
+  githubUrl   String?
+  featured    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Inquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  budget    String?
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

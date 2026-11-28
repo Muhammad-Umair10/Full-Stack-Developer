@@ -9,6 +9,7 @@ import CanvasBackground from "./components/ui/CanvasBackground";
 import WhyChooseUs from "./components/Home/WhyChooseUs";
 import Contact from "./components/Home/ContactSection";
 import Footer from "./components/footer";
+import Reviews from "./components/Home/ReviewsSection"
 export default function Home() {
   return (
     <div className="relative isolate min-h-screen overflow-x-hidden bg-black">
@@ -21,6 +22,7 @@ export default function Home() {
         <AboutUs />
         <ProjectSection />
         <WhyChooseUs />
+        <Reviews />
         <Contact />
         <Footer />
       </main>

@@ -177,7 +177,7 @@ export default function WhyChooseUs() {
                             <span className="text-emerald-400">200 OK</span>
                             <span className="text-slate-500">• 12ms response</span>
                           </div>
-                          <span className="text-slate-500">Filament API</span>
+                          <span className="text-slate-500">API</span>
                         </div>
                       </div>
 

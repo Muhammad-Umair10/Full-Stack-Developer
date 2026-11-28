@@ -1,0 +1,13 @@
+[
+  {
+    "id": "review-d50fbfc4-175b-4228-9444-a228561edc8d",
+    "clientName": "Hamza Siddiqui",
+    "role": "Operations Director",
+    "company": "New Tech Islamabad",
+    "projectType": "Full-Stack Web Application",
+    "rating": 5,
+    "quote": "Working with Umair transformed our online store. He replaced our slow, plugin-heavy setup with a custom high-speed storefront featuring instant variant filtering and a streamlined checkout. Page load times dropped under a second, and we saw an immediate lift in completed mobile orders.",
+    "metricBadge": "40% Faster Inventory Reconciliation",
+    "avatarInitials": "HS"
+  }
+]
