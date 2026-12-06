@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Mail, Phone, Globe, MapPin, Send } from "lucide-react";
+import { Mail, Globe, MapPin, Send } from "lucide-react";
 
 export default function ContactSection() {
   const headlineWords = ["Ready", "to", "start", "building?"];

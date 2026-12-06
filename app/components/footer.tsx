@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Mail, Phone, ArrowUp, Code2, Terminal } from "lucide-react";
+import { Mail, ArrowUp, Code2, Terminal } from "lucide-react";
 import Image from "next/image";
 
 export default function Footer() {
@@ -141,12 +141,12 @@ export default function Footer() {
                                 aria-label="GitHub Profile"
                                 className="flex h-10 w-10 items-center justify-center hover:text-white"
                             >
-                                <img
+                                <Image
                                     src="https://cdn.simpleicons.org/github/FFFFFF"
                                     alt="github"
-                                    width="48"
-                                    height="48"
-                                    loading="lazy"
+                                    width={48}
+                                    height={48}
+                                    unoptimized
                                     className="h-14 w-14 object-contain opacity-60 grayscale transition-all duration-300 hover:opacity-100 hover:grayscale-0"
                                 />
                             </a>

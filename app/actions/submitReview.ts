@@ -1,10 +1,7 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
-import type { ClientReview } from "../data/reviews";
 import { isDatabaseConfigured, prisma } from "../lib/prisma";
-import { saveSubmittedReview } from "../lib/reviews";
 
 export interface ReviewFormValues {
   clientName: string;
@@ -29,7 +26,7 @@ export interface ReviewFormState {
 }
 
 /**
- * Validates and handles client review submissions on the server.
+ * Validates and saves client review submissions directly to PostgreSQL.
  */
 export async function submitReviewAction(
   prevState: ReviewFormState,
@@ -68,24 +65,33 @@ export async function submitReviewAction(
     errors.quote = "Please keep your review under 500 characters.";
   }
 
+  const preservedValues: ReviewFormValues = {
+    clientName,
+    role,
+    company,
+    projectType,
+    metricBadge,
+    quote,
+    rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 5,
+  };
+
   if (Object.keys(errors).length > 0) {
     return {
       success: false,
       message: "Please fix the highlighted fields below.",
       errors,
-      values: {
-        clientName,
-        role,
-        company,
-        projectType,
-        metricBadge,
-        quote,
-        rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 5,
-      },
+      values: preservedValues,
     };
   }
 
-  // Generate initials automatically (e.g., "Mark Henderson" -> "MH")
+  if (!isDatabaseConfigured()) {
+    return {
+      success: false,
+      message: "Database is not configured. Please try again later.",
+      values: preservedValues,
+    };
+  }
+
   const avatarInitials = clientName
     .split(/\s+/)
     .filter(Boolean)
@@ -93,50 +99,28 @@ export async function submitReviewAction(
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
-  const newReviewPayload: ClientReview = {
-    id: `review-${randomUUID()}`,
-    clientName,
-    role,
-    company,
-    projectType,
-    rating,
-    quote,
-    metricBadge: metricBadge || "Verified Client Project",
-    avatarInitials,
-  };
-
   try {
-    if (isDatabaseConfigured()) {
-      await prisma.review.create({
-        data: {
-          clientName,
-          role,
-          company,
-          projectType,
-          rating,
-          quote,
-          metricBadge: metricBadge || "Verified Client Project",
-          avatarInitials,
-          approved: false, // Hold for moderation in /admin before displaying publicly
-        },
-      });
-      updateTag("reviews");
-      revalidatePath("/admin");
+    await prisma.review.create({
+      data: {
+        clientName,
+        role,
+        company,
+        projectType,
+        rating,
+        quote,
+        metricBadge: metricBadge || "Verified Client Project",
+        avatarInitials,
+        approved: false,
+      },
+    });
 
-      return {
-        success: true,
-        message:
-          "Thank you! Your review has been submitted and is pending admin approval.",
-      };
-    }
-
-    await saveSubmittedReview(newReviewPayload);
     updateTag("reviews");
+    revalidatePath("/admin");
 
     return {
       success: true,
       message:
-        "Thank you! Your review has been submitted and is now live on the site.",
+        "Thank you! Your review has been submitted and is pending admin approval.",
     };
   } catch (error) {
     console.error("Failed to save review:", error);
@@ -144,15 +128,7 @@ export async function submitReviewAction(
       success: false,
       message:
         "Something went wrong while submitting your review. Please try again.",
-      values: {
-        clientName,
-        role,
-        company,
-        projectType,
-        metricBadge,
-        quote,
-        rating,
-      },
+      values: preservedValues,
     };
   }
 }

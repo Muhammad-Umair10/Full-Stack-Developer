@@ -11,7 +11,7 @@ import {
   Sparkles,
   MessageSquarePlus,
 } from "lucide-react";
-import { CLIENT_REVIEWS, type ClientReview } from "../../data/reviews";
+import type { ClientReview } from "../../data/reviews";
 
 export default function ReviewsCarousel({
   reviews,
@@ -19,29 +19,26 @@ export default function ReviewsCarousel({
   reviews: ClientReview[];
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const displayReviews =
-    reviews.length > 0 ? reviews : CLIENT_REVIEWS;
+
+  if (reviews.length === 0) {
+    return null;
+  }
 
   const handlePrev = () => {
-    setActiveIndex((prev) =>
-      prev === 0 ? displayReviews.length - 1 : prev - 1
-    );
+    setActiveIndex((prev) => (prev === 0 ? reviews.length - 1 : prev - 1));
   };
 
   const handleNext = () => {
-    setActiveIndex((prev) =>
-      prev === displayReviews.length - 1 ? 0 : prev + 1
-    );
+    setActiveIndex((prev) => (prev === reviews.length - 1 ? 0 : prev + 1));
   };
 
-  const visibleCount = Math.min(3, displayReviews.length);
+  const visibleCount = Math.min(3, reviews.length);
   const visibleReviews = Array.from({ length: visibleCount }, (_, offset) => {
-    return displayReviews[(activeIndex + offset) % displayReviews.length];
+    return reviews[(activeIndex + offset) % reviews.length];
   });
 
   const averageRating = (
-    displayReviews.reduce((sum, item) => sum + item.rating, 0) /
-    displayReviews.length
+    reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length
   ).toFixed(1);
 
   return (
@@ -73,7 +70,7 @@ export default function ReviewsCarousel({
           </p>
         </div>
 
-        {/* Top Control & Aggregate Rating Bar (Matches your Services carousel header) */}
+        {/* Top Control & Aggregate Rating Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3 px-4 py-2 rounded-full bg-[#0A0A0E] border border-white/[0.08]">
             <div className="flex items-center gap-1 text-amber-400">
@@ -86,11 +83,10 @@ export default function ReviewsCarousel({
             </span>
             <span className="text-zinc-600">•</span>
             <span className="text-xs text-zinc-400">
-              {displayReviews.length} Reviews
+              {reviews.length} {reviews.length === 1 ? "Review" : "Reviews"}
             </span>
           </div>
 
-          {/* Circular Prev/Next Buttons + Leave Review Link */}
           <div className="flex items-center gap-2">
             <Link
               href="/leave-review"
@@ -99,35 +95,37 @@ export default function ReviewsCarousel({
               <MessageSquarePlus className="w-3.5 h-3.5 text-blue-400" />
               Leave a Review
             </Link>
-            <button
-              onClick={handlePrev}
-              aria-label="Previous review"
-              className="w-9 h-9 rounded-full bg-[#0D0D12] border border-white/[0.1] flex items-center justify-center text-zinc-400 hover:text-white hover:border-white/25 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleNext}
-              aria-label="Next review"
-              className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center hover:bg-zinc-200 transition-colors"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            {reviews.length > 1 && (
+              <>
+                <button
+                  onClick={handlePrev}
+                  aria-label="Previous review"
+                  className="w-9 h-9 rounded-full bg-[#0D0D12] border border-white/[0.1] flex items-center justify-center text-zinc-400 hover:text-white hover:border-white/25 transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={handleNext}
+                  aria-label="Next review"
+                  className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center hover:bg-zinc-200 transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {/* 3-Column Bento Review Cards */}
+        {/* Bento Review Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {visibleReviews.map((review) => (
             <article
               key={review.id}
               className="group relative flex flex-col justify-between rounded-2xl bg-[#09090D]/90 border border-white/[0.08] p-6 hover:border-blue-500/30 transition-all duration-300"
             >
-              {/* Subtle top inner highlight */}
               <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
 
               <div>
-                {/* Card Top Row: Project Pill + Quote Icon */}
                 <div className="flex items-center justify-between gap-2 mb-5">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-300 bg-white/[0.04] border border-white/[0.08] px-2.5 py-1 rounded-full">
                     <CheckCircle2 className="w-3 h-3 text-emerald-400" />
@@ -137,7 +135,6 @@ export default function ReviewsCarousel({
                   <Quote className="w-4 h-4 text-zinc-600 group-hover:text-blue-400/70 transition-colors" />
                 </div>
 
-                {/* 5-Star Row */}
                 <div className="flex items-center gap-1 mb-4">
                   {[...Array(review.rating)].map((_, i) => (
                     <Star
@@ -147,13 +144,11 @@ export default function ReviewsCarousel({
                   ))}
                 </div>
 
-                {/* Review Quote */}
                 <p className="text-sm text-zinc-300 leading-relaxed mb-6">
                   &ldquo;{review.quote}&rdquo;
                 </p>
               </div>
 
-              {/* Card Bottom: Metric Pill + Author Info */}
               <div>
                 <div className="mb-4 px-3 py-1.5 rounded-lg bg-[#050508] border border-white/[0.06] flex items-center justify-between">
                   <span className="text-[11px] text-zinc-500">Outcome</span>
@@ -181,20 +176,22 @@ export default function ReviewsCarousel({
         </div>
 
         {/* Pagination Dots */}
-        <div className="flex items-center justify-center gap-2 mt-8">
-          {displayReviews.map((item, idx) => (
-            <button
-              key={item.id}
-              onClick={() => setActiveIndex(idx)}
-              aria-label={`Go to review ${idx + 1}`}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === activeIndex
-                  ? "w-6 bg-white"
-                  : "w-1.5 bg-zinc-700 hover:bg-zinc-500"
-              }`}
-            />
-          ))}
-        </div>
+        {reviews.length > 1 && (
+          <div className="flex items-center justify-center gap-2 mt-8">
+            {reviews.map((item, idx) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveIndex(idx)}
+                aria-label={`Go to review ${idx + 1}`}
+                className={`h-1.5 rounded-full transition-all ${
+                  idx === activeIndex
+                    ? "w-6 bg-white"
+                    : "w-1.5 bg-zinc-700 hover:bg-zinc-500"
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

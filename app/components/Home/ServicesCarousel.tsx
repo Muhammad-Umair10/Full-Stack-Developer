@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect, useCallback } from "react";
+import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import InteractiveCard from "../ui/InteractiveCard";
@@ -235,11 +236,12 @@ export default function ServicesCarousel({
                     }}
                     className="relative block w-full overflow-hidden bg-neutral-950 text-left"
                   >
-                    <img
+                    <Image
                       src={service.imageUrl}
                       alt={service.title}
-                      loading="lazy"
-                      decoding="async"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 768px) 100vw, 620px"
                       draggable={false}
                       style={{
                         filter: `blur(${
@@ -248,7 +250,7 @@ export default function ServicesCarousel({
                             : config.defaultImageBlur
                         }px)`,
                       }}
-                      className={`absolute inset-0 h-full w-full transform-gpu object-cover object-center transition-all duration-700 ease-out ${
+                      className={`transform-gpu object-cover object-center transition-all duration-700 ease-out ${
                         isOpen ? "scale-[1.045]" : "scale-100"
                       }`}
                     />

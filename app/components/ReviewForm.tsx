@@ -32,17 +32,6 @@ const INITIAL_STATE: ReviewFormState = {
  * Interactive client review submission form backed by a Next.js Server Action.
  */
 export default function ReviewForm() {
-  const [formKey, setFormKey] = useState(0);
-
-  return (
-    <ReviewFormInner
-      key={formKey}
-      onReset={() => setFormKey((prev) => prev + 1)}
-    />
-  );
-}
-
-function ReviewFormInner({ onReset }: { onReset: () => void }) {
   const [state, formAction, isPending] = useActionState(
     submitReviewAction,
     INITIAL_STATE

@@ -4,7 +4,6 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requireAdminSession } from "../lib/adminAuth";
 import { prisma } from "../lib/prisma";
 import { hashPassword } from "../lib/password";
-import { CLIENT_REVIEWS } from "../data/reviews";
 import {
   DEFAULT_SERVICES_CONFIG,
   DEFAULT_SERVICE_SLIDES,
@@ -401,45 +400,11 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
   try {
     await requireAdminSession();
 
-    const [reviewCount, projectCount, inquiryCount, slideCount] =
-      await Promise.all([
-        prisma.review.count(),
-        prisma.project.count(),
-        prisma.inquiry.count(),
-        prisma.serviceSlide.count(),
-      ]);
-
-    if (reviewCount === 0) {
-      await prisma.review.createMany({
-        data: [
-          {
-            clientName: "Hamza Siddiqui",
-            role: "Operations Director",
-            company: "Nexus Logistics PK",
-            projectType: "Enterprise ERP / Admin Dashboard",
-            rating: 5,
-            quote:
-              "Umair built our custom procurement and inventory dashboard from the ground up. His database schema design eliminated duplicate stock entries, and the interface is fast and intuitive for our warehouse team. Communication was clear at every milestone, and he delivered clean, well-documented code right on schedule.",
-            metricBadge: "Zero Duplicate Stock Entries",
-            avatarInitials: "HS",
-            approved: false,
-            featured: true,
-          },
-          ...CLIENT_REVIEWS.map((r) => ({
-            clientName: r.clientName,
-            role: r.role,
-            company: r.company,
-            projectType: r.projectType,
-            rating: r.rating,
-            quote: r.quote,
-            metricBadge: r.metricBadge,
-            avatarInitials: r.avatarInitials,
-            approved: true,
-            featured: Boolean(r.featured),
-          })),
-        ],
-      });
-    }
+    const [projectCount, inquiryCount, slideCount] = await Promise.all([
+      prisma.project.count(),
+      prisma.inquiry.count(),
+      prisma.serviceSlide.count(),
+    ]);
 
     if (projectCount === 0) {
       await prisma.project.createMany({

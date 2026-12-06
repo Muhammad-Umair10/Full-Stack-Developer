@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -1294,10 +1295,13 @@ export default function AdminDashboardClient({
                     </div>
 
                     <div className="relative h-36 rounded-xl overflow-hidden border border-white/[0.1]">
-                      <img
+                      <Image
                         src={activeSlide.imageUrl}
                         alt="Current card background"
-                        className="w-full h-full object-cover"
+                        fill
+                        unoptimized
+                        sizes="(max-width: 1024px) 100vw, 420px"
+                        className="object-cover"
                       />
                     </div>
 
@@ -1333,10 +1337,13 @@ export default function AdminDashboardClient({
                                 : "border-white/[0.08] opacity-80 hover:opacity-100"
                             }`}
                           >
-                            <img
+                            <Image
                               src={preset.url}
                               alt={preset.label}
-                              className="w-full h-full object-cover"
+                              fill
+                              unoptimized
+                              sizes="200px"
+                              className="object-cover"
                             />
                             <div className="absolute inset-0 bg-black/55 p-2 flex items-end">
                               <span className="text-[10px] font-medium text-white leading-tight">
