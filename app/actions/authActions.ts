@@ -53,15 +53,14 @@ export async function loginAdminAction(
   }
 
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;
-  console.log("ADMIN SECRET DEBUG:", {
-    exists: !!sessionSecret,
+  console.log("ADMIN ENV CHECK:", {
+    exists: Boolean(sessionSecret),
     length: sessionSecret?.length ?? 0,
-    nodeEnv: process.env.NODE_ENV,
+    environment: process.env.NODE_ENV,
   });
   if (!sessionSecret) {
     return {
-      message:
-        "ADMIN_SESSION_SECRET is missing. Add it to .env locally or in your production Environment Variables (e.g. Vercel Project Settings).",
+      message: "ADMIN_SESSION_SECRET is missing.",
       email,
     };
   }
