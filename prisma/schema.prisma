@@ -7,6 +7,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model Review {
   id             String   @id @default(cuid())
   clientName     String
@@ -43,4 +52,38 @@ model Inquiry {
   message   String   @db.Text
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+model ServicesSectionConfig {
+  id                    String   @id @default("default")
+  heading               String
+  subheading            String   @db.Text
+  headingSize           Int      @default(36)
+  subheadingSize        Int      @default(15)
+  defaultImageBlur      Int      @default(8)
+  hoverImageBlur        Int      @default(12)
+  defaultOverlayOpacity Int      @default(10)
+  hoverOverlayOpacity   Int      @default(15)
+  cardRadius            Int      @default(24)
+  cardHeight            Int      @default(360)
+  tagFontSize           Int      @default(11)
+  titleFontSize         Int      @default(28)
+  descriptionFontSize   Int      @default(14)
+  wideTagTracking       Boolean  @default(true)
+  badgeBlur             Int      @default(12)
+  badgeSize             Int      @default(44)
+  updatedAt             DateTime @updatedAt
+}
+
+model ServiceSlide {
+  id          String   @id @default(cuid())
+  sortOrder   Int      @default(0)
+  iconName    String   @default("MonitorSmartphone")
+  tags        String // JSON string array
+  title       String
+  description String   @db.Text
+  ctaUrl      String   @default("#projects")
+  imageUrl    String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

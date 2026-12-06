@@ -3,7 +3,14 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requireAdminSession } from "../lib/adminAuth";
 import { prisma } from "../lib/prisma";
+import { hashPassword } from "../lib/password";
 import { CLIENT_REVIEWS } from "../data/reviews";
+import {
+  DEFAULT_SERVICES_CONFIG,
+  DEFAULT_SERVICE_SLIDES,
+  type ServiceSlideData,
+  type ServicesSectionConfigData,
+} from "../lib/servicesDefaults";
 
 export interface AdminActionResult<T = undefined> {
   success: boolean;
@@ -23,6 +30,15 @@ export interface SerializedProject {
   featured: boolean;
   createdAt: string;
 }
+
+export interface SerializedAdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  createdAt: string;
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function parseTechStack(raw: string): string[] {
   try {
@@ -193,17 +209,205 @@ export async function deleteInquiryAction(
 }
 
 /**
- * Seeds starter reviews, projects, and an inquiry into PostgreSQL if tables are empty.
+ * Persists the dynamic Services section settings and slides to PostgreSQL.
+ */
+export async function saveServicesSectionAction(
+  config: ServicesSectionConfigData,
+  slides: ServiceSlideData[]
+): Promise<AdminActionResult<ServiceSlideData[]>> {
+  try {
+    await requireAdminSession();
+
+    if (slides.length === 0) {
+      return {
+        success: false,
+        error: "At least one service slide is required.",
+      };
+    }
+
+    const savedSlides = await prisma.$transaction(async (tx) => {
+      await tx.servicesSectionConfig.upsert({
+        where: { id: "default" },
+        create: { id: "default", ...config },
+        update: { ...config },
+      });
+
+      await tx.serviceSlide.deleteMany();
+      const createdRows = [];
+      for (let i = 0; i < slides.length; i++) {
+        const s = slides[i];
+        const row = await tx.serviceSlide.create({
+          data: {
+            sortOrder: i,
+            iconName: s.iconName,
+            tags: JSON.stringify(s.tags),
+            title: s.title.trim() || "Untitled Service",
+            description: s.description.trim(),
+            ctaUrl: s.ctaUrl.trim() || "#projects",
+            imageUrl: s.imageUrl.trim() || "/assets/website.jfif",
+          },
+        });
+        createdRows.push({
+          id: row.id,
+          sortOrder: row.sortOrder,
+          iconName: row.iconName,
+          tags: parseTechStack(row.tags),
+          title: row.title,
+          description: row.description,
+          ctaUrl: row.ctaUrl,
+          imageUrl: row.imageUrl,
+        });
+      }
+      return createdRows;
+    });
+
+    updateTag("services");
+    revalidatePath("/");
+    revalidatePath("/admin");
+
+    return { success: true, data: savedSlides };
+  } catch (error) {
+    console.error("Failed to save Services section:", error);
+    return {
+      success: false,
+      error: "Could not save Services section to PostgreSQL.",
+    };
+  }
+}
+
+/**
+ * Creates a new admin user with a hashed password in the AdminUser table.
+ */
+export async function createAdminUserAction(input: {
+  email: string;
+  name?: string;
+  password: string;
+}): Promise<AdminActionResult<SerializedAdminUser>> {
+  try {
+    await requireAdminSession();
+
+    const email = input.email.trim().toLowerCase();
+    const name = input.name?.trim() || null;
+
+    if (!EMAIL_REGEX.test(email)) {
+      return { success: false, error: "Please enter a valid email address." };
+    }
+    if (input.password.length < 6) {
+      return {
+        success: false,
+        error: "Password must be at least 6 characters.",
+      };
+    }
+
+    const existing = await prisma.adminUser.findUnique({ where: { email } });
+    if (existing) {
+      return {
+        success: false,
+        error: "An admin account with this email already exists.",
+      };
+    }
+
+    const created = await prisma.adminUser.create({
+      data: {
+        email,
+        name,
+        passwordHash: hashPassword(input.password),
+      },
+      select: { id: true, email: true, name: true, createdAt: true },
+    });
+
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      data: {
+        id: created.id,
+        email: created.email,
+        name: created.name,
+        createdAt: created.createdAt.toISOString().slice(0, 10),
+      },
+    };
+  } catch (error) {
+    console.error("Failed to create admin user:", error);
+    return { success: false, error: "Could not create admin account." };
+  }
+}
+
+/**
+ * Updates an admin user's password hash in PostgreSQL.
+ */
+export async function updateAdminPasswordAction(
+  userId: string,
+  newPassword: string
+): Promise<AdminActionResult> {
+  try {
+    await requireAdminSession();
+
+    if (newPassword.length < 6) {
+      return {
+        success: false,
+        error: "New password must be at least 6 characters.",
+      };
+    }
+
+    await prisma.adminUser.update({
+      where: { id: userId },
+      data: { passwordHash: hashPassword(newPassword) },
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to update admin password:", error);
+    return { success: false, error: "Could not update password." };
+  }
+}
+
+/**
+ * Removes an admin user, preventing deletion of the active session user or last admin.
+ */
+export async function deleteAdminUserAction(
+  userId: string
+): Promise<AdminActionResult> {
+  try {
+    const session = await requireAdminSession();
+    if (session.userId === userId) {
+      return {
+        success: false,
+        error: "You cannot delete the currently signed-in account.",
+      };
+    }
+
+    const totalAdmins = await prisma.adminUser.count();
+    if (totalAdmins <= 1) {
+      return {
+        success: false,
+        error: "At least one admin account must remain.",
+      };
+    }
+
+    await prisma.adminUser.delete({ where: { id: userId } });
+    revalidatePath("/admin");
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete admin user:", error);
+    return { success: false, error: "Could not delete admin account." };
+  }
+}
+
+/**
+ * Seeds starter reviews, projects, inquiries, and services into PostgreSQL if empty.
  */
 export async function seedSampleDataAction(): Promise<AdminActionResult> {
   try {
     await requireAdminSession();
 
-    const [reviewCount, projectCount, inquiryCount] = await Promise.all([
-      prisma.review.count(),
-      prisma.project.count(),
-      prisma.inquiry.count(),
-    ]);
+    const [reviewCount, projectCount, inquiryCount, slideCount] =
+      await Promise.all([
+        prisma.review.count(),
+        prisma.project.count(),
+        prisma.inquiry.count(),
+        prisma.serviceSlide.count(),
+      ]);
 
     if (reviewCount === 0) {
       await prisma.review.createMany({
@@ -259,7 +463,7 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
             title: "Shift Run E-Commerce",
             category: "E-Commerce",
             description:
-              "High-speed headless footwear storefront powered by Lunar PHP and Next.js.",
+              "Headless footwear storefront powered by Lunar PHP and Next.js.",
             metrics: "Headless architecture powered by Lunar PHP & Next.js",
             tech: JSON.stringify([
               "Next.js",
@@ -287,7 +491,29 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
       });
     }
 
+    if (slideCount === 0) {
+      await prisma.servicesSectionConfig.upsert({
+        where: { id: "default" },
+        create: { id: "default", ...DEFAULT_SERVICES_CONFIG },
+        update: { ...DEFAULT_SERVICES_CONFIG },
+      });
+
+      await prisma.serviceSlide.createMany({
+        data: DEFAULT_SERVICE_SLIDES.map((slide, idx) => ({
+          sortOrder: idx,
+          iconName: slide.iconName,
+          tags: JSON.stringify(slide.tags),
+          title: slide.title,
+          description: slide.description,
+          ctaUrl: slide.ctaUrl,
+          imageUrl: slide.imageUrl,
+        })),
+      });
+    }
+
     updateTag("reviews");
+    updateTag("services");
+    revalidatePath("/");
     revalidatePath("/admin");
     return { success: true };
   } catch (error) {

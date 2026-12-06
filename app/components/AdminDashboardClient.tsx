@@ -1,35 +1,64 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
-  FolderKanban,
-  LayoutDashboard,
-  LogOut,
-  Mail,
-  MessageSquareQuote,
-  Plus,
-  Star,
-  Trash2,
+  Copy,
+  Database,
   ExternalLink,
   Eye,
   EyeOff,
-  Terminal,
-  Database,
-  AlertTriangle,
+  FolderKanban,
+  Image as ImageIcon,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
   Loader2,
+  LogOut,
+  Mail,
+  MessageSquareQuote,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Terminal,
+  Trash2,
+  Type,
+  Upload,
+  UserPlus,
+  X,
 } from "lucide-react";
 import {
   addProjectAction,
+  createAdminUserAction,
+  deleteAdminUserAction,
   deleteInquiryAction,
   deleteProjectAction,
   deleteReviewAction,
+  saveServicesSectionAction,
   seedSampleDataAction,
   toggleInquiryReadAction,
   toggleReviewApprovalAction,
+  updateAdminPasswordAction,
+  type SerializedAdminUser,
 } from "../actions/adminActions";
+import {
+  DEFAULT_SERVICES_CONFIG,
+  DEFAULT_SERVICE_SLIDES,
+  SERVICE_IMAGE_PRESETS,
+  type ServiceSlideData,
+  type ServicesSectionConfigData,
+} from "../lib/servicesDefaults";
+import ServicesCarousel from "./Home/ServicesCarousel";
+import { SERVICE_ICON_OPTIONS } from "./Home/serviceIcons";
 
 export interface AdminReview {
   id: string;
@@ -66,46 +95,91 @@ export interface AdminInquiry {
 }
 
 interface Props {
+  currentAdmin: { userId: string; email: string };
   initialReviews: AdminReview[];
   initialProjects: AdminProject[];
   initialInquiries: AdminInquiry[];
+  initialAdminUsers: SerializedAdminUser[];
+  initialServicesConfig: ServicesSectionConfigData;
+  initialServiceSlides: ServiceSlideData[];
   dbConnected: boolean;
   dbError?: string;
   logoutAction: () => Promise<void>;
 }
 
+const inputCls =
+  "w-full rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50";
+
 export default function AdminDashboardClient({
+  currentAdmin,
   initialReviews,
   initialProjects,
   initialInquiries,
+  initialAdminUsers,
+  initialServicesConfig,
+  initialServiceSlides,
   dbConnected,
   dbError,
   logoutAction,
 }: Props) {
   const [activeTab, setActiveTab] = useState<
-    "reviews" | "projects" | "inquiries"
-  >("reviews");
+    "services" | "reviews" | "projects" | "inquiries" | "account"
+  >("services");
   const [reviews, setReviews] = useState<AdminReview[]>(initialReviews);
   const [projects, setProjects] = useState<AdminProject[]>(initialProjects);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>(initialInquiries);
+  const [adminUsers, setAdminUsers] =
+    useState<SerializedAdminUser[]>(initialAdminUsers);
+
   const [reviewFilter, setReviewFilter] = useState<
     "all" | "pending" | "approved"
   >("all");
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Services Studio State
+  const [servicesConfig, setServicesConfig] =
+    useState<ServicesSectionConfigData>(initialServicesConfig);
+  const [serviceSlides, setServiceSlides] =
+    useState<ServiceSlideData[]>(initialServiceSlides);
+  const [selectedSlideId, setSelectedSlideId] = useState<string>(
+    initialServiceSlides[0]?.id ?? ""
+  );
+  const [simulateHoverAll, setSimulateHoverAll] = useState(false);
+  const [servicesSubPanel, setServicesSubPanel] = useState<"visual" | "content">(
+    "visual"
+  );
+  const [showExportJsonModal, setShowExportJsonModal] = useState(false);
 
   // Add Project Form State
   const [showAddProject, setShowAddProject] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("Full-Stack");
+  const [newDescription, setNewDescription] = useState("");
   const [newMetrics, setNewMetrics] = useState("");
   const [newTech, setNewTech] = useState("");
   const [newUrl, setNewUrl] = useState("");
 
+  // Admin Account Forms State
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [newAdminName, setNewAdminName] = useState("");
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [passwordEditUserId, setPasswordEditUserId] = useState<string | null>(
+    null
+  );
+  const [replacementPassword, setReplacementPassword] = useState("");
+
+  const notify = (msg: string) => {
+    setActionError(null);
+    setStatusMessage(msg);
+  };
+
+  // --- Reviews Handlers ---
   const toggleApproveReview = (id: string) => {
     const target = reviews.find((r) => r.id === id);
     if (!target) return;
-
     const nextApproved = !target.approved;
     setActionError(null);
     setReviews((prev) =>
@@ -121,7 +195,13 @@ export default function AdminDashboardClient({
           )
         );
         setActionError(res.error ?? "Failed to update review.");
+        return;
       }
+      notify(
+        nextApproved
+          ? `Approved review from ${target.clientName}.`
+          : `Hidden review from ${target.clientName}.`
+      );
     });
   };
 
@@ -135,10 +215,13 @@ export default function AdminDashboardClient({
       if (!res.success) {
         setReviews(previous);
         setActionError(res.error ?? "Failed to delete review.");
+        return;
       }
+      notify("Review deleted.");
     });
   };
 
+  // --- Projects Handlers ---
   const handleAddProject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
@@ -153,6 +236,7 @@ export default function AdminDashboardClient({
       const res = await addProjectAction({
         title: newTitle.trim(),
         category: newCategory.trim() || "Full-Stack",
+        description: newDescription.trim(),
         metrics: newMetrics.trim() || "Production Ready",
         tech: techList,
         liveUrl: newUrl.trim() || "#",
@@ -166,10 +250,12 @@ export default function AdminDashboardClient({
 
       setProjects((prev) => [res.data!, ...prev]);
       setNewTitle("");
+      setNewDescription("");
       setNewMetrics("");
       setNewTech("");
       setNewUrl("");
       setShowAddProject(false);
+      notify(`Saved project "${res.data.title}".`);
     });
   };
 
@@ -183,14 +269,16 @@ export default function AdminDashboardClient({
       if (!res.success) {
         setProjects(previous);
         setActionError(res.error ?? "Failed to delete project.");
+        return;
       }
+      notify("Project deleted.");
     });
   };
 
+  // --- Inquiries Handlers ---
   const toggleInquiryRead = (id: string) => {
     const target = inquiries.find((inq) => inq.id === id);
     if (!target) return;
-
     const nextRead = !target.read;
     setActionError(null);
     setInquiries((prev) =>
@@ -220,7 +308,169 @@ export default function AdminDashboardClient({
       if (!res.success) {
         setInquiries(previous);
         setActionError(res.error ?? "Failed to delete inquiry.");
+        return;
       }
+      notify("Inquiry deleted.");
+    });
+  };
+
+  // --- Services Studio Handlers ---
+  const activeSlide = useMemo(
+    () =>
+      serviceSlides.find((s) => s.id === selectedSlideId) || serviceSlides[0],
+    [serviceSlides, selectedSlideId]
+  );
+
+  const updateSelectedSlide = (patch: Partial<ServiceSlideData>) => {
+    if (!activeSlide) return;
+    setServiceSlides((prev) =>
+      prev.map((slide) =>
+        slide.id === activeSlide.id ? { ...slide, ...patch } : slide
+      )
+    );
+  };
+
+  const handleAddServiceSlide = () => {
+    const nextNum = serviceSlides.length + 1;
+    const newSlide: ServiceSlideData = {
+      id: `srv-${Date.now()}`,
+      sortOrder: serviceSlides.length,
+      iconName: "Code2",
+      tags: ["NEXT.JS", "TYPESCRIPT", "TAILWIND CSS"],
+      title: `Custom Solution Module 0${nextNum}`,
+      description:
+        "Tailored full-stack architecture and responsive interface crafted for long-term scalability and speed.",
+      ctaUrl: "#contact",
+      imageUrl: SERVICE_IMAGE_PRESETS[nextNum % SERVICE_IMAGE_PRESETS.length].url,
+    };
+    setServiceSlides((prev) => [...prev, newSlide]);
+    setSelectedSlideId(newSlide.id);
+    setServicesSubPanel("content");
+  };
+
+  const handleDeleteServiceSlide = (id: string) => {
+    if (serviceSlides.length <= 1) {
+      setActionError("At least one service slide is required.");
+      return;
+    }
+    const filtered = serviceSlides.filter((s) => s.id !== id);
+    setServiceSlides(filtered);
+    if (selectedSlideId === id) {
+      setSelectedSlideId(filtered[0].id);
+    }
+  };
+
+  const moveServiceSlide = (direction: -1 | 1) => {
+    if (!activeSlide) return;
+    const idx = serviceSlides.findIndex((s) => s.id === activeSlide.id);
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= serviceSlides.length) return;
+    const copy = [...serviceSlides];
+    const [removed] = copy.splice(idx, 1);
+    copy.splice(targetIdx, 0, removed);
+    setServiceSlides(copy.map((s, i) => ({ ...s, sortOrder: i })));
+  };
+
+  const handleServiceImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateSelectedSlide({ imageUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveServicesSection = () => {
+    setActionError(null);
+    startTransition(async () => {
+      const res = await saveServicesSectionAction(servicesConfig, serviceSlides);
+      if (!res.success || !res.data) {
+        setActionError(res.error ?? "Could not save Services section.");
+        return;
+      }
+      setServiceSlides(res.data);
+      if (!res.data.some((s) => s.id === selectedSlideId)) {
+        setSelectedSlideId(res.data[0]?.id ?? "");
+      }
+      notify("Services section saved to PostgreSQL and updated live on /.");
+    });
+  };
+
+  const resetServicesDefaults = () => {
+    setServicesConfig(DEFAULT_SERVICES_CONFIG);
+    setServiceSlides(DEFAULT_SERVICE_SLIDES);
+    setSelectedSlideId(DEFAULT_SERVICE_SLIDES[0].id);
+    setSimulateHoverAll(false);
+    notify("Reset preview to defaults (click Save Changes to persist).");
+  };
+
+  const handleCopyServicesJson = () => {
+    const payload = JSON.stringify(
+      { sectionSettings: servicesConfig, slides: serviceSlides },
+      null,
+      2
+    );
+    navigator.clipboard?.writeText(payload).catch(() => {});
+    notify("Copied Services JSON config to clipboard.");
+  };
+
+  // --- Admin Account Handlers ---
+  const handleCreateAdminUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    startTransition(async () => {
+      const res = await createAdminUserAction({
+        email: newAdminEmail,
+        name: newAdminName,
+        password: newAdminPassword,
+      });
+      if (!res.success || !res.data) {
+        setActionError(res.error ?? "Could not create admin account.");
+        return;
+      }
+      setAdminUsers((prev) => [...prev, res.data!]);
+      setNewAdminEmail("");
+      setNewAdminName("");
+      setNewAdminPassword("");
+      notify(`Created admin account for ${res.data.email}.`);
+    });
+  };
+
+  const handleUpdatePassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordEditUserId) return;
+    setActionError(null);
+    startTransition(async () => {
+      const res = await updateAdminPasswordAction(
+        passwordEditUserId,
+        replacementPassword
+      );
+      if (!res.success) {
+        setActionError(res.error ?? "Could not update password.");
+        return;
+      }
+      setPasswordEditUserId(null);
+      setReplacementPassword("");
+      notify("Password hash updated in PostgreSQL.");
+    });
+  };
+
+  const handleDeleteAdminUser = (userId: string) => {
+    const previous = adminUsers;
+    setActionError(null);
+    setAdminUsers((prev) => prev.filter((u) => u.id !== userId));
+
+    startTransition(async () => {
+      const res = await deleteAdminUserAction(userId);
+      if (!res.success) {
+        setAdminUsers(previous);
+        setActionError(res.error ?? "Could not delete admin account.");
+        return;
+      }
+      notify("Admin account removed.");
     });
   };
 
@@ -239,11 +489,24 @@ export default function AdminDashboardClient({
   const pendingReviewsCount = reviews.filter((r) => !r.approved).length;
   const unreadInquiriesCount = inquiries.filter((i) => !i.read).length;
 
-  const filteredReviews = reviews.filter((r) => {
-    if (reviewFilter === "pending") return !r.approved;
-    if (reviewFilter === "approved") return r.approved;
-    return true;
-  });
+  const filteredReviews = useMemo(() => {
+    return reviews.filter((r) => {
+      const matchesStatus =
+        reviewFilter === "pending"
+          ? !r.approved
+          : reviewFilter === "approved"
+          ? r.approved
+          : true;
+      const q = reviewSearch.toLowerCase().trim();
+      const matchesQuery =
+        !q ||
+        r.clientName.toLowerCase().includes(q) ||
+        r.company.toLowerCase().includes(q) ||
+        r.projectType.toLowerCase().includes(q) ||
+        r.quote.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [reviews, reviewFilter, reviewSearch]);
 
   const isEmptyDatabase =
     dbConnected &&
@@ -254,7 +517,7 @@ export default function AdminDashboardClient({
   return (
     <div className="min-h-screen bg-[#030305] text-zinc-100 flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-full lg:w-64 bg-[#07070A] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 flex flex-col justify-between">
+      <aside className="w-full lg:w-64 shrink-0 bg-[#07070A] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2.5 font-mono font-bold text-base pb-6 mb-6 border-b border-white/[0.06]">
             <div className="flex items-center gap-2">
@@ -270,6 +533,25 @@ export default function AdminDashboardClient({
 
           <nav className="flex lg:flex-col gap-2 overflow-x-auto">
             <button
+              type="button"
+              onClick={() => setActiveTab("services")}
+              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                activeTab === "services"
+                  ? "bg-white text-black"
+                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <SlidersHorizontal className="w-4 h-4" />
+                Services Section
+              </span>
+              <span className="text-xs font-mono opacity-70">
+                {serviceSlides.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("reviews")}
               className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "reviews"
@@ -295,6 +577,7 @@ export default function AdminDashboardClient({
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab("projects")}
               className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "projects"
@@ -312,6 +595,7 @@ export default function AdminDashboardClient({
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab("inquiries")}
               className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === "inquiries"
@@ -335,35 +619,66 @@ export default function AdminDashboardClient({
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                activeTab === "account"
+                  ? "bg-white text-black"
+                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4" />
+                Admin Accounts
+              </span>
+              <span className="text-xs font-mono opacity-70">
+                {adminUsers.length}
+              </span>
+            </button>
           </nav>
         </div>
 
-        <div className="pt-4 lg:pt-6 mt-4 lg:mt-0 border-t border-white/[0.06] flex lg:block items-center justify-between gap-4">
-          <Link
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white lg:mb-4 px-2"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            View Live Portfolio
-          </Link>
-
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="lg:w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors"
+        <div className="pt-4 lg:pt-6 mt-4 lg:mt-0 border-t border-white/[0.06] space-y-2">
+          <p className="hidden lg:block text-[11px] text-zinc-500 px-2 truncate">
+            {currentAdmin.email}
+          </p>
+          <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-2">
+            <Link
+              href="/leave-review"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white px-2 py-1"
             >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </button>
-          </form>
+              <ExternalLink className="w-3.5 h-3.5" />
+              Review Form
+            </Link>
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white px-2 py-1"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              View Live Portfolio
+            </Link>
+
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="lg:w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-6 sm:p-10 max-w-6xl">
-        {/* Database Status / Error Banners */}
+      <main className="flex-1 p-6 sm:p-10 max-w-6xl w-full">
         {!dbConnected && (
           <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 flex items-start gap-3 text-xs text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -373,7 +688,7 @@ export default function AdminDashboardClient({
               </p>
               <p className="text-amber-200/80">
                 {dbError ||
-                  "Create your PostgreSQL database in pgAdmin 4, set DATABASE_URL in .env, and run `npx prisma db push`."}
+                  "Set DATABASE_URL in .env and run `npx prisma db push`."}
               </p>
             </div>
           </div>
@@ -385,7 +700,7 @@ export default function AdminDashboardClient({
               <Database className="w-4 h-4 text-blue-400 shrink-0" />
               <span>
                 Your PostgreSQL tables are ready and currently empty. Seed starter
-                reviews, projects, and a sample inquiry?
+                reviews, projects, services, and a sample inquiry?
               </span>
             </div>
             <button
@@ -396,6 +711,20 @@ export default function AdminDashboardClient({
             >
               {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Seed Starter Data
+            </button>
+          </div>
+        )}
+
+        {statusMessage && !actionError && (
+          <div className="mb-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-300 flex items-center justify-between gap-3">
+            <span>{statusMessage}</span>
+            <button
+              type="button"
+              onClick={() => setStatusMessage(null)}
+              className="text-emerald-400 hover:text-emerald-200"
+              aria-label="Dismiss notice"
+            >
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -445,6 +774,586 @@ export default function AdminDashboardClient({
           </div>
         </div>
 
+        {/* TAB 0: SERVICES SECTION STUDIO */}
+        {activeTab === "services" && (
+          <section className="space-y-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-semibold text-white">
+                  Services Carousel &amp; Visual Settings
+                </h1>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Control blur, overlay darkness, typography scale, card icons,
+                  images, and slide content for your homepage Services section.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={resetServicesDefaults}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowExportJsonModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Export JSON
+                </button>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleSaveServicesSection}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-white text-black hover:bg-zinc-200 disabled:opacity-60 transition-colors"
+                >
+                  {isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  Save Changes
+                </button>
+              </div>
+            </div>
+
+            {/* Reused Live ServicesCarousel Preview */}
+            <div className="rounded-3xl bg-[#040407] border border-white/[0.1] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-white/[0.07]">
+                <span className="text-xs font-mono text-zinc-300">
+                  Live Preview (click any card to edit it)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSimulateHoverAll((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    simulateHoverAll
+                      ? "bg-blue-500 text-white border-blue-400"
+                      : "bg-[#0B0B10] text-zinc-300 border-white/[0.1]"
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {simulateHoverAll ? "Hover State: ON" : "Simulate Hover State"}
+                </button>
+              </div>
+
+              <ServicesCarousel
+                config={servicesConfig}
+                slides={serviceSlides}
+                previewMode
+                selectedSlideId={activeSlide?.id ?? null}
+                forceHoverAll={simulateHoverAll}
+                onSelectSlide={(id) => {
+                  setSelectedSlideId(id);
+                  setServicesSubPanel("content");
+                }}
+              />
+            </div>
+
+            {/* Controls Workbench */}
+            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-[#07070A] border-b border-white/[0.07]">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setServicesSubPanel("visual")}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
+                      servicesSubPanel === "visual"
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:text-white bg-white/[0.03]"
+                    }`}
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    Blur, Overlay &amp; Typography
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setServicesSubPanel("content")}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
+                      servicesSubPanel === "content"
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:text-white bg-white/[0.03]"
+                    }`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    Card Content, Icons &amp; Images
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {serviceSlides.map((s, i) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSelectedSlideId(s.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors ${
+                        s.id === activeSlide?.id
+                          ? "bg-blue-500 text-white"
+                          : "bg-[#0D0D14] text-zinc-400 border border-white/[0.08] hover:text-white"
+                      }`}
+                    >
+                      0{i + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleAddServiceSlide}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Add Slide
+                  </button>
+                </div>
+              </div>
+
+              {servicesSubPanel === "visual" && (
+                <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                      <Sparkles className="w-4 h-4 text-blue-400" />
+                      <span>Blur &amp; Overlay System</span>
+                    </div>
+
+                    {[
+                      {
+                        label: "Default Image Blur",
+                        key: "defaultImageBlur" as const,
+                        min: 0,
+                        max: 24,
+                        unit: "px",
+                      },
+                      {
+                        label: "Hover Backdrop Blur",
+                        key: "hoverImageBlur" as const,
+                        min: 0,
+                        max: 32,
+                        unit: "px",
+                      },
+                      {
+                        label: "Default Dark Overlay",
+                        key: "defaultOverlayOpacity" as const,
+                        min: 5,
+                        max: 90,
+                        unit: "%",
+                      },
+                      {
+                        label: "Hover Dark Overlay",
+                        key: "hoverOverlayOpacity" as const,
+                        min: 10,
+                        max: 96,
+                        unit: "%",
+                      },
+                      {
+                        label: "Badge Glass Blur",
+                        key: "badgeBlur" as const,
+                        min: 0,
+                        max: 24,
+                        unit: "px",
+                      },
+                    ].map(({ label, key, min, max, unit }) => (
+                      <div key={key}>
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="text-zinc-400">{label}</span>
+                          <span className="font-mono text-blue-400">
+                            {servicesConfig[key]}
+                            {unit}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          value={servicesConfig[key]}
+                          onChange={(e) =>
+                            setServicesConfig({
+                              ...servicesConfig,
+                              [key]: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-blue-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                      <Type className="w-4 h-4 text-emerald-400" />
+                      <span>Typography &amp; Sizing</span>
+                    </div>
+
+                    {[
+                      {
+                        label: "Section Heading Size",
+                        key: "headingSize" as const,
+                        min: 24,
+                        max: 52,
+                      },
+                      {
+                        label: "Section Subheading Size",
+                        key: "subheadingSize" as const,
+                        min: 13,
+                        max: 22,
+                      },
+                      {
+                        label: "Card Title Size",
+                        key: "titleFontSize" as const,
+                        min: 20,
+                        max: 38,
+                      },
+                      {
+                        label: "Tech Tag Size",
+                        key: "tagFontSize" as const,
+                        min: 9,
+                        max: 15,
+                      },
+                      {
+                        label: "Description Size",
+                        key: "descriptionFontSize" as const,
+                        min: 12,
+                        max: 18,
+                      },
+                    ].map(({ label, key, min, max }) => (
+                      <div key={key}>
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="text-zinc-400">{label}</span>
+                          <span className="font-mono text-emerald-400">
+                            {servicesConfig[key]}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          value={servicesConfig[key]}
+                          onChange={(e) =>
+                            setServicesConfig({
+                              ...servicesConfig,
+                              [key]: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-emerald-500"
+                        />
+                      </div>
+                    ))}
+
+                    <label className="flex items-center justify-between pt-1 cursor-pointer">
+                      <span className="text-xs text-zinc-300">
+                        Wide Tag Letter Spacing
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={servicesConfig.wideTagTracking}
+                        onChange={(e) =>
+                          setServicesConfig({
+                            ...servicesConfig,
+                            wideTagTracking: e.target.checked,
+                          })
+                        }
+                        className="rounded accent-emerald-500 w-4 h-4"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                      <Layers className="w-4 h-4 text-purple-400" />
+                      <span>Section Copy &amp; Dimensions</span>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Section Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={servicesConfig.heading}
+                        onChange={(e) =>
+                          setServicesConfig({
+                            ...servicesConfig,
+                            heading: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Section Subheading
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={servicesConfig.subheading}
+                        onChange={(e) =>
+                          setServicesConfig({
+                            ...servicesConfig,
+                            subheading: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50 resize-none"
+                      />
+                    </div>
+
+                    {[
+                      {
+                        label: "Card Corner Radius",
+                        key: "cardRadius" as const,
+                        min: 8,
+                        max: 36,
+                      },
+                      {
+                        label: "Card Height",
+                        key: "cardHeight" as const,
+                        min: 280,
+                        max: 480,
+                      },
+                      {
+                        label: "Icon Badge Size",
+                        key: "badgeSize" as const,
+                        min: 36,
+                        max: 56,
+                      },
+                    ].map(({ label, key, min, max }) => (
+                      <div key={key}>
+                        <div className="flex justify-between text-xs mb-1.5">
+                          <span className="text-zinc-400">{label}</span>
+                          <span className="font-mono text-zinc-300">
+                            {servicesConfig[key]}px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          value={servicesConfig[key]}
+                          onChange={(e) =>
+                            setServicesConfig({
+                              ...servicesConfig,
+                              [key]: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-purple-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {servicesSubPanel === "content" && activeSlide && (
+                <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+                      <span className="text-xs font-mono px-2.5 py-1 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/25">
+                        Editing Slide 0
+                        {serviceSlides.findIndex(
+                          (s) => s.id === activeSlide.id
+                        ) + 1}
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveServiceSlide(-1)}
+                          className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
+                        >
+                          Move Left
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveServiceSlide(1)}
+                          className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
+                        >
+                          Move Right
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteServiceSlide(activeSlide.id)}
+                          className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
+                          aria-label="Delete slide"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1.5">
+                          Card Title
+                        </label>
+                        <input
+                          type="text"
+                          value={activeSlide.title}
+                          onChange={(e) =>
+                            updateSelectedSlide({ title: e.target.value })
+                          }
+                          className={inputCls}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1.5">
+                          CTA Destination URL
+                        </label>
+                        <input
+                          type="text"
+                          value={activeSlide.ctaUrl}
+                          onChange={(e) =>
+                            updateSelectedSlide({ ctaUrl: e.target.value })
+                          }
+                          className={inputCls}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Tech Stack Pills (comma-separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.tags.join(", ")}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            tags: e.target.value
+                              .split(",")
+                              .map((t) => t.trim().toUpperCase())
+                              .filter(Boolean),
+                          })
+                        }
+                        className={`${inputCls} font-mono text-xs`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Hover State Description
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={activeSlide.description}
+                        onChange={(e) =>
+                          updateSelectedSlide({ description: e.target.value })
+                        }
+                        className={`${inputCls} resize-none`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-2">
+                        Top-Left Badge Icon
+                      </label>
+                      <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                        {Object.entries(SERVICE_ICON_OPTIONS).map(
+                          ([key, { label, Icon }]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() =>
+                                updateSelectedSlide({ iconName: key })
+                              }
+                              className={`flex flex-col items-center justify-center gap-1 p-2 rounded-xl border text-[10px] transition-colors ${
+                                activeSlide.iconName === key
+                                  ? "bg-blue-500/15 border-blue-400 text-white"
+                                  : "bg-[#050508] border-white/[0.07] text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              <Icon className="w-4 h-4" />
+                              <span className="truncate w-full text-center">
+                                {label}
+                              </span>
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                    <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
+                      <span className="text-xs font-semibold text-white flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4 text-blue-400" />
+                        Card Background Image
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs text-zinc-200 cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleServiceImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="relative h-36 rounded-xl overflow-hidden border border-white/[0.1]">
+                      <img
+                        src={activeSlide.imageUrl}
+                        alt="Current card background"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">
+                        Image URL or Path (e.g. /assets/website.jfif)
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.imageUrl}
+                        onChange={(e) =>
+                          updateSelectedSlide({ imageUrl: e.target.value })
+                        }
+                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-2">
+                        Quick Theme Presets
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {SERVICE_IMAGE_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() =>
+                              updateSelectedSlide({ imageUrl: preset.url })
+                            }
+                            className={`relative h-16 rounded-xl overflow-hidden border text-left ${
+                              activeSlide.imageUrl === preset.url
+                                ? "border-blue-400 ring-2 ring-blue-500/20"
+                                : "border-white/[0.08] opacity-80 hover:opacity-100"
+                            }`}
+                          >
+                            <img
+                              src={preset.url}
+                              alt={preset.label}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-black/55 p-2 flex items-end">
+                              <span className="text-[10px] font-medium text-white leading-tight">
+                                {preset.label}
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* TAB 1: REVIEWS MODERATION */}
         {activeTab === "reviews" && (
           <section>
@@ -459,20 +1368,34 @@ export default function AdminDashboardClient({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-[#09090D] border border-white/[0.08] p-1 rounded-xl">
-                {(["all", "pending", "approved"] as const).map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setReviewFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-                      reviewFilter === status
-                        ? "bg-white text-black"
-                        : "text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={reviewSearch}
+                    onChange={(e) => setReviewSearch(e.target.value)}
+                    placeholder="Filter client or company..."
+                    className="rounded-xl bg-[#09090D] border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50 w-48"
+                  />
+                </div>
+
+                <div className="flex items-center gap-1.5 bg-[#09090D] border border-white/[0.08] p-1 rounded-xl">
+                  {(["all", "pending", "approved"] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setReviewFilter(status)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
+                        reviewFilter === status
+                          ? "bg-white text-black"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -536,7 +1459,6 @@ export default function AdminDashboardClient({
                       </div>
                     </div>
 
-                    {/* Action Buttons */}
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -612,35 +1534,42 @@ export default function AdminDashboardClient({
                   placeholder="Project Title (e.g. MiOps ERP)"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white"
+                  className={inputCls}
                 />
                 <input
                   type="text"
                   placeholder="Category (e.g. Enterprise / ERP)"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white"
+                  className={inputCls}
                 />
                 <input
                   type="text"
                   placeholder="Key Metric (e.g. 99/100 Lighthouse)"
                   value={newMetrics}
                   onChange={(e) => setNewMetrics(e.target.value)}
-                  className="rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white"
+                  className={inputCls}
                 />
                 <input
                   type="text"
                   placeholder="Tech Stack (comma separated: Next.js, Prisma)"
                   value={newTech}
                   onChange={(e) => setNewTech(e.target.value)}
-                  className="rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white"
+                  className={inputCls}
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Short description"
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  className={`${inputCls} sm:col-span-2 resize-none`}
                 />
                 <input
                   type="url"
                   placeholder="Live URL (https://...)"
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
-                  className="sm:col-span-2 rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white"
+                  className={`${inputCls} sm:col-span-2`}
                 />
                 <div className="sm:col-span-2 flex justify-end gap-2">
                   <button
@@ -680,7 +1609,12 @@ export default function AdminDashboardClient({
                       <h3 className="text-base font-semibold text-white mt-0.5">
                         {proj.title}
                       </h3>
-                      <p className="text-xs text-zinc-400 mt-1 mb-3">
+                      {proj.description && (
+                        <p className="text-xs text-zinc-400 mt-1">
+                          {proj.description}
+                        </p>
+                      )}
+                      <p className="text-xs text-zinc-500 mt-1 mb-3">
                         {proj.metrics}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -779,7 +1713,209 @@ export default function AdminDashboardClient({
             )}
           </section>
         )}
+
+        {/* TAB 4: ADMIN ACCOUNTS (EMAIL + HASHED PASSWORD) */}
+        {activeTab === "account" && (
+          <section className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-white">
+                Admin Accounts
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Manage admin login accounts stored in PostgreSQL (`AdminUser`
+                with scrypt-hashed passwords).
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleCreateAdminUser}
+              className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-6 space-y-4"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-white pb-2 border-b border-white/[0.06]">
+                <UserPlus className="w-4 h-4 text-blue-400" />
+                <span>Add Admin Login</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <input
+                  type="email"
+                  required
+                  placeholder="Email (e.g. admin@domain.com)"
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  className={inputCls}
+                />
+                <input
+                  type="text"
+                  placeholder="Name (optional)"
+                  value={newAdminName}
+                  onChange={(e) => setNewAdminName(e.target.value)}
+                  className={inputCls}
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Password (min 6 chars)"
+                  value={newAdminPassword}
+                  onChange={(e) => setNewAdminPassword(e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 disabled:opacity-60 text-xs font-medium px-5 py-2.5"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Create Admin Account
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-3">
+              {adminUsers.map((user) => (
+                <div
+                  key={user.id}
+                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white">
+                          {user.email}
+                        </span>
+                        {user.id === currentAdmin.userId && (
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            Current Session
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-0.5">
+                        {user.name || "Admin"} • Created {user.createdAt}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPasswordEditUserId((prev) =>
+                            prev === user.id ? null : user.id
+                          );
+                          setReplacementPassword("");
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Change Password
+                      </button>
+
+                      {user.id !== currentAdmin.userId &&
+                        adminUsers.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleDeleteAdminUser(user.id)}
+                            aria-label="Delete admin user"
+                            className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                    </div>
+                  </div>
+
+                  {passwordEditUserId === user.id && (
+                    <form
+                      onSubmit={handleUpdatePassword}
+                      className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-3"
+                    >
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        placeholder="New password (min 6 chars)"
+                        value={replacementPassword}
+                        onChange={(e) => setReplacementPassword(e.target.value)}
+                        className={`${inputCls} max-w-xs`}
+                      />
+                      <button
+                        type="submit"
+                        disabled={isPending}
+                        className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-medium"
+                      >
+                        Save Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPasswordEditUserId(null)}
+                        className="px-3 py-2 text-xs text-zinc-400 hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
+
+      {/* Export Services JSON Modal */}
+      {showExportJsonModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="relative w-full max-w-2xl rounded-2xl bg-[#09090D] border border-white/[0.12] p-6 sm:p-8 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setShowExportJsonModal(false)}
+              aria-label="Close export modal"
+              className="absolute top-5 right-5 p-2 rounded-full bg-white/[0.04] text-zinc-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <h3 className="text-lg font-semibold text-white mb-1">
+              Services Section Configuration Payload
+            </h3>
+            <p className="text-xs text-zinc-400 mb-4">
+              JSON snapshot of your current visual settings and slides.
+            </p>
+
+            <pre className="max-h-80 overflow-auto rounded-xl bg-[#040407] border border-white/[0.08] p-4 text-[11px] font-mono text-blue-300 leading-relaxed mb-5">
+              {JSON.stringify(
+                { sectionSettings: servicesConfig, slides: serviceSlides },
+                null,
+                2
+              )}
+            </pre>
+
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowExportJsonModal(false)}
+                className="px-4 py-2 rounded-full text-xs text-zinc-400 hover:text-white"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleCopyServicesJson();
+                  setShowExportJsonModal(false);
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 font-medium text-xs px-5 py-2.5"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
