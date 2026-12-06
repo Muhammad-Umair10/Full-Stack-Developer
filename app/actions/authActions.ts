@@ -55,14 +55,16 @@ export async function loginAdminAction(
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;
   if (!sessionSecret) {
     return {
-      message: "ADMIN_SESSION_SECRET is missing in your .env file.",
+      message:
+        "ADMIN_SESSION_SECRET is missing. Add it to .env locally or in your production Environment Variables (e.g. Vercel Project Settings).",
       email,
     };
   }
 
   if (!isDatabaseConfigured()) {
     return {
-      message: "Database is not configured. Check DATABASE_URL in .env.",
+      message:
+        "Database is not configured. Check DATABASE_URL in .env or production Environment Variables.",
       email,
     };
   }

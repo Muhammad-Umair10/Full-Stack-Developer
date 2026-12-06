@@ -149,6 +149,7 @@ export default function AdminDashboardClient({
     initialServiceSlides[0]?.id ?? ""
   );
   const [simulateHoverAll, setSimulateHoverAll] = useState(false);
+  const [showPreview, setShowPreview] = useState(true);
   const [servicesSubPanel, setServicesSubPanel] = useState<"visual" | "content">(
     "visual"
   );
@@ -516,9 +517,9 @@ export default function AdminDashboardClient({
     inquiries.length === 0;
 
   return (
-    <div className="min-h-screen bg-[#030305] text-zinc-100 flex flex-col lg:flex-row">
+    <div className="admin-shell min-h-screen bg-[#030305] text-zinc-100 flex flex-col lg:flex-row overflow-x-hidden">
       {/* Sidebar */}
-      <aside className="w-full lg:w-64 shrink-0 bg-[#07070A] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 flex flex-col justify-between">
+      <aside className="w-full lg:w-64 shrink-0 bg-[#07070A] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
         <div>
           <div className="flex items-center justify-between gap-2.5 font-mono font-bold text-base pb-6 mb-6 border-b border-white/[0.06]">
             <div className="flex items-center gap-2">
@@ -671,7 +672,7 @@ export default function AdminDashboardClient({
                 className="lg:w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                Sign Out
+                Logout
               </button>
             </form>
           </div>
@@ -679,7 +680,25 @@ export default function AdminDashboardClient({
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-6 sm:p-10 max-w-6xl w-full">
+      <main className="flex-1 min-w-0 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-6 mb-6 border-b border-white/[0.06]">
+          <p className="text-xs text-zinc-400">
+            Signed in as{" "}
+            <span className="text-zinc-200 font-medium">
+              {currentAdmin.email}
+            </span>
+          </p>
+
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-full bg-[#09090D] border border-white/[0.1] hover:border-red-500/40 hover:text-red-300 px-4 py-1.5 text-xs font-medium text-zinc-300 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5 text-red-400" />
+              Logout
+            </button>
+          </form>
+        </div>
         {!dbConnected && (
           <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 flex items-start gap-3 text-xs text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -823,36 +842,70 @@ export default function AdminDashboardClient({
             </div>
 
             {/* Reused Live ServicesCarousel Preview */}
-            <div className="rounded-3xl bg-[#040407] border border-white/[0.1] p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-white/[0.07]">
-                <span className="text-xs font-mono text-zinc-300">
-                  Live Preview (click any card to edit it)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSimulateHoverAll((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                    simulateHoverAll
-                      ? "bg-blue-500 text-white border-blue-400"
-                      : "bg-[#0B0B10] text-zinc-300 border-white/[0.1]"
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  {simulateHoverAll ? "Hover State: ON" : "Simulate Hover State"}
-                </button>
+            <div className="rounded-3xl bg-[#040407] border border-white/[0.1] p-4 sm:p-6 overflow-hidden">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 ${
+                  showPreview ? "pb-4 mb-4 border-b border-white/[0.07]" : ""
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs font-mono text-zinc-300">
+                    Live Preview (click any card to edit it)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {showPreview && (
+                    <button
+                      type="button"
+                      onClick={() => setSimulateHoverAll((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                        simulateHoverAll
+                          ? "bg-blue-500 text-white border-blue-400"
+                          : "bg-[#0B0B10] text-zinc-300 border-white/[0.1] hover:border-white/25"
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      {simulateHoverAll
+                        ? "Hover State: ON"
+                        : "Simulate Hover State"}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPreview((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#0B0B10] text-zinc-300 border border-white/[0.1] hover:border-white/25 transition-colors cursor-pointer"
+                  >
+                    {showPreview ? (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5" />
+                        Hide Preview
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5" />
+                        Show Preview
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <ServicesCarousel
-                config={servicesConfig}
-                slides={serviceSlides}
-                previewMode
-                selectedSlideId={activeSlide?.id ?? null}
-                forceHoverAll={simulateHoverAll}
-                onSelectSlide={(id) => {
-                  setSelectedSlideId(id);
-                  setServicesSubPanel("content");
-                }}
-              />
+              {showPreview && (
+                <ServicesCarousel
+                  config={servicesConfig}
+                  slides={serviceSlides}
+                  previewMode
+                  selectedSlideId={activeSlide?.id ?? null}
+                  forceHoverAll={simulateHoverAll}
+                  onSelectSlide={(id) => {
+                    setSelectedSlideId(id);
+                    setServicesSubPanel("content");
+                  }}
+                />
+              )}
             </div>
 
             {/* Controls Workbench */}

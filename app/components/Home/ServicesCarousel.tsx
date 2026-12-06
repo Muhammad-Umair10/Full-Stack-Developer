@@ -118,13 +118,17 @@ export default function ServicesCarousel({
         <Reveal className="mx-auto max-w-4xl px-6 text-center">
           <h2
             style={{ fontSize: `${config.headingSize}px` }}
-            className="mt-5 font-display font-bold tracking-tight leading-tight text-white"
+            className={`${
+              previewMode ? "mt-1" : "mt-5"
+            } font-display font-bold tracking-tight leading-tight text-white`}
           >
             {config.heading}
           </h2>
           <p
             style={{ fontSize: `${config.subheadingSize}px` }}
-            className="mx-auto mt-6 max-w-2xl leading-relaxed text-foreground/75"
+            className={`mx-auto ${
+              previewMode ? "mt-3 text-zinc-400" : "mt-6 text-foreground/75"
+            } max-w-2xl leading-relaxed`}
           >
             {config.subheading}
           </p>
@@ -132,8 +136,8 @@ export default function ServicesCarousel({
 
         {/* Controls */}
         <div
-          className={`relative z-20 mt-8 items-center justify-end gap-2 px-6 ${
-            previewMode ? "flex" : "hidden md:flex mt-12"
+          className={`relative z-20 items-center justify-end gap-2 px-4 sm:px-6 ${
+            previewMode ? "mt-4 flex" : "mt-12 hidden md:flex"
           }`}
           role="group"
           aria-label="Service carousel controls"
@@ -158,7 +162,7 @@ export default function ServicesCarousel({
               disabled={!enabled}
               onClick={() => handleScroll(dir)}
               aria-label={label}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/80 bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur-xl transition-[transform,background-color,opacity] duration-200 hover:-translate-y-0.5 hover:bg-white/80 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_24px_rgba(15,23,42,0.25)] backdrop-blur-xl transition-[transform,background-color,opacity] duration-200 hover:-translate-y-0.5 hover:bg-white/20 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0"
             >
               <Icon className="h-4 w-4 stroke-[2.2]" />
             </button>
@@ -221,8 +225,10 @@ export default function ServicesCarousel({
                     }
                   }}
                   style={{ borderRadius: `${config.cardRadius}px` }}
-                  className={`group/service w-[calc(100vw-40px)] max-w-[360px] shrink-0 cursor-pointer snap-start outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 sm:w-[380px] sm:max-w-none ${
-                    previewMode ? "lg:w-[440px]" : "lg:w-[min(46vw,620px)]"
+                  className={`group/service w-[calc(100vw-40px)] max-w-[360px] shrink-0 cursor-pointer snap-start outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 sm:w-[360px] sm:max-w-none ${
+                    previewMode
+                      ? "lg:w-[360px] xl:w-[400px]"
+                      : "lg:w-[min(46vw,620px)]"
                   } ${
                     isSelected
                       ? "ring-2 ring-blue-400/80"

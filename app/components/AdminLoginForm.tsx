@@ -31,7 +31,7 @@ export default function AdminLoginForm({
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="w-full max-w-sm rounded-2xl bg-[#09090D] border border-white/[0.08] p-8">
+    <div className="admin-shell w-full max-w-sm rounded-2xl bg-[#09090D] border border-white/[0.08] p-8">
       <div className="flex items-center gap-2 font-mono font-bold text-base mb-6">
         <Terminal className="w-5 h-5 text-blue-400" />
         <span>
