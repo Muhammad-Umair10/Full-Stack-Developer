@@ -69,9 +69,10 @@ const projectsData: Project[] = [
     tags: [
       "E-Commerce",
       "Persian to English",
-      "RTL to LTR",
-      "WooCommerce",
-      "PHP",
+      "Lunar PHP",
+      "Filament",
+      "Laravel",
+      "Tailwind CSS",
       "MySQL",
       "Responsive Design"
     ],
