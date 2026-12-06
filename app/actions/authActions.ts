@@ -53,6 +53,11 @@ export async function loginAdminAction(
   }
 
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+  console.log("ADMIN SECRET DEBUG:", {
+    exists: !!sessionSecret,
+    length: sessionSecret?.length ?? 0,
+    nodeEnv: process.env.NODE_ENV,
+  });
   if (!sessionSecret) {
     return {
       message:
