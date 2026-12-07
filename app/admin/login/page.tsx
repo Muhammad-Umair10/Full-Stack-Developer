@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AdminLoginForm from "../../components/AdminLoginForm";
 import { isAdminAuthenticated } from "../../lib/adminAuth";
-import { isDatabaseConfigured, prisma } from "../../lib/prisma";
 
 async function LoginPageLoader() {
   const authenticated = await isAdminAuthenticated();
@@ -10,17 +9,7 @@ async function LoginPageLoader() {
     redirect("/admin");
   }
 
-  let isFirstTimeSetup = false;
-  if (isDatabaseConfigured()) {
-    try {
-      const count = await prisma.adminUser.count();
-      isFirstTimeSetup = count === 0;
-    } catch {
-      isFirstTimeSetup = false;
-    }
-  }
-
-  return <AdminLoginForm isFirstTimeSetup={isFirstTimeSetup} />;
+  return <AdminLoginForm />;
 }
 
 export default function AdminLoginPage() {

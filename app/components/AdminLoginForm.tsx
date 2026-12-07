@@ -16,14 +16,8 @@ const INITIAL_STATE: LoginFormState = {
   message: "",
 };
 
-/**
- * Email and password login form for the portfolio admin panel.
- */
-export default function AdminLoginForm({
-  isFirstTimeSetup,
-}: {
-  isFirstTimeSetup: boolean;
-}) {
+/** Email and password login form for the portfolio admin panel. */
+export default function AdminLoginForm() {
   const [state, formAction, isPending] = useActionState(
     loginAdminAction,
     INITIAL_STATE
@@ -41,9 +35,8 @@ export default function AdminLoginForm({
 
       <h1 className="text-xl font-semibold mb-1">Admin Access</h1>
       <p className="text-xs text-zinc-400 mb-6">
-        {isFirstTimeSetup
-          ? "First-time setup: enter your email and ADMIN_PASSWORD from .env to save your hashed admin account."
-          : "Sign in with your admin email and password."}
+        Sign in with your admin email and password. For first-time setup, use
+        ADMIN_PASSWORD to create the first admin account.
       </p>
 
       {state.message && (

@@ -53,11 +53,6 @@ export async function loginAdminAction(
   }
 
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;
-  console.log("ADMIN ENV CHECK:", {
-    exists: Boolean(sessionSecret),
-    length: sessionSecret?.length ?? 0,
-    environment: process.env.NODE_ENV,
-  });
   if (!sessionSecret) {
     return {
       message: "ADMIN_SESSION_SECRET is missing.",
@@ -114,21 +109,30 @@ export async function loginAdminAction(
     }
   } catch (error) {
     console.error("Admin login error:", error);
-    const prismaError = error as { code?: string; message?: string };
+    const prismaErrorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : undefined;
     let message =
-      "Database error while verifying credentials. Ensure `npx prisma db push` has been run.";
+      "Database error while verifying credentials. Check the server logs for details.";
 
     if (error instanceof TypeError) {
       message =
         "Prisma client is out of date in the running dev server. Stop `npm run dev`, run `npx prisma generate`, then restart `npm run dev`.";
-    } else if (prismaError?.code === "P2021") {
+    } else if (prismaErrorCode === "P1000") {
+      message =
+        "Database authentication failed. Update DATABASE_URL with valid Neon credentials in the deployment environment, then redeploy.";
+    } else if (prismaErrorCode === "P2021") {
       message =
         "The `AdminUser` table does not exist in PostgreSQL yet. Run `npx prisma db push` or execute `prisma/init.sql` in Neon SQL Editor.";
-    } else if (prismaError?.code === "P1001") {
+    } else if (prismaErrorCode === "P1001") {
       message =
-        "Cannot reach the PostgreSQL server (P1001). Verify your internet connection, Neon database status, and `DATABASE_URL` in `.env`.";
-    } else if (prismaError?.code) {
-      message = `Database error (${prismaError.code}). Ensure \`npx prisma db push\` has been run.`;
+        "Cannot reach the PostgreSQL server. Check that DATABASE_URL points to the active Neon endpoint and that the database is reachable.";
+    } else if (prismaErrorCode) {
+      message = `Database error (${prismaErrorCode}). Check the server logs for details.`;
     }
 
     return {
