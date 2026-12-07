@@ -55,7 +55,8 @@ export async function loginAdminAction(
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;
   if (!sessionSecret) {
     return {
-      message: "ADMIN_SESSION_SECRET is missing.",
+      message:
+        "Admin session signing key is not configured on this server. Add ADMIN_SESSION_SECRET to the deployment environment and redeploy.",
       email,
     };
   }
