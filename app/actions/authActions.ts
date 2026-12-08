@@ -52,7 +52,7 @@ export async function loginAdminAction(
     };
   }
 
-  const sessionSecret = process.env.ADMIN_SESSION_SECRET;
+  const sessionSecret = process.env.ADMIN_SESSION_SECRET?.trim();
   if (!sessionSecret) {
     return {
       message:
@@ -75,7 +75,7 @@ export async function loginAdminAction(
     const adminCount = await prisma.adminUser.count();
 
     if (adminCount === 0) {
-      const bootstrapPassword = process.env.ADMIN_PASSWORD;
+      const bootstrapPassword = process.env.ADMIN_PASSWORD?.trim();
       if (!bootstrapPassword || password !== bootstrapPassword) {
         return {
           message:

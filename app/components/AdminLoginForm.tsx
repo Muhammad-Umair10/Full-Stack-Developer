@@ -35,8 +35,8 @@ export default function AdminLoginForm() {
 
       <h1 className="text-xl font-semibold mb-1">Admin Access</h1>
       <p className="text-xs text-zinc-400 mb-6">
-        Sign in with your admin email and password. For first-time setup, use
-        ADMIN_PASSWORD to create the first admin account.
+        Sign in with your admin email and the separate ADMIN_PASSWORD value.
+        ADMIN_SESSION_SECRET is only used by the server to sign the session.
       </p>
 
       {state.message && (

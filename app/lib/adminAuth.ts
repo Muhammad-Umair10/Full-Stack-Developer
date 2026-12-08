@@ -12,7 +12,7 @@ export { ADMIN_SESSION_COOKIE };
  * Returns the verified admin session payload or null when unauthenticated.
  */
 export async function getAdminSession(): Promise<AdminSessionPayload | null> {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   return verifySessionToken(token, secret);

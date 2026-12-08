@@ -15,7 +15,7 @@ export function proxy(request: NextRequest) {
     const adminToken = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
     const session = verifySessionToken(
       adminToken,
-      process.env.ADMIN_SESSION_SECRET
+      process.env.ADMIN_SESSION_SECRET?.trim()
     );
 
     if (!session) {
