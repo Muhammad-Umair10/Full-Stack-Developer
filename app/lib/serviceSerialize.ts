@@ -168,7 +168,7 @@ export function mapServiceSlideRow(row: ServiceSlideRow): ServiceSlideData {
       fallback?.detailCtaLabel ||
       "Discuss this build",
     detailCtaHref:
-      row.detailCtaHref?.trim() || fallback?.detailCtaHref || "/#contact",
+      row.detailCtaHref?.trim() || fallback?.detailCtaHref || "/contact",
   };
 }
 
@@ -210,7 +210,7 @@ export function serializeServiceSlideForDb(
     caseStudyImageUrl: slide.caseStudyImageUrl?.trim() || "",
     faqs: JSON.stringify(slide.faqs ?? []),
     detailCtaLabel: slide.detailCtaLabel.trim() || "Discuss this build",
-    detailCtaHref: slide.detailCtaHref.trim() || "/#contact",
+    detailCtaHref: slide.detailCtaHref.trim() || "/contact",
   };
 }
 

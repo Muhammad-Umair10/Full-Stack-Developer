@@ -20,6 +20,7 @@ import {
   Mail,
   MessageSquareQuote,
   Palette,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -35,10 +36,19 @@ import {
   X,
 } from "lucide-react";
 import AboutSettingsPanel from "./admin/AboutSettingsPanel";
+import ContactFormSettingsPanel from "./admin/ContactFormSettingsPanel";
 import HeroSettingsPanel from "./admin/HeroSettingsPanel";
+import BlogAnalyticsCards from "./admin/BlogAnalyticsCards";
+import BlogCategoriesPanel from "./admin/BlogCategoriesPanel";
+import BlogSettingsPanel from "./admin/BlogSettingsPanel";
+import SeoSettingsPanel from "./admin/SeoSettingsPanel";
 import SiteSettingsPanel from "./admin/SiteSettingsPanel";
 import TechnologySettingsPanel from "./admin/TechnologySettingsPanel";
+import UsersSettingsPanel from "./admin/UsersSettingsPanel";
 import type { AboutPageData } from "../lib/aboutDefaults";
+import type { BlogCategoryData, BlogPostData } from "../lib/blogDefaults";
+import type { ContactFormConfigData } from "../lib/contactDefaults";
+import type { PageSeoData } from "../lib/seoDefaults";
 import type {
   HeroSectionData,
   HeroSlideData,
@@ -57,6 +67,7 @@ import {
   toggleInquiryReadAction,
   toggleReviewApprovalAction,
   updateAdminPasswordAction,
+  updateProjectAction,
   type SerializedAdminUser,
 } from "../actions/adminActions";
 import {
@@ -95,9 +106,12 @@ export interface AdminProject {
   category: string;
   description?: string;
   metrics: string;
+  badge: string;
+  imageUrl: string;
   tech: string[];
   liveUrl: string;
   featured: boolean;
+  sortOrder: number;
 }
 
 export interface AdminInquiry {
@@ -105,7 +119,9 @@ export interface AdminInquiry {
   name: string;
   email: string;
   budget: string;
+  service: string;
   message: string;
+  fields: Record<string, string>;
   read: boolean;
   createdAt: string;
 }
@@ -120,6 +136,10 @@ export type AdminSection =
   | "reviews"
   | "projects"
   | "inquiries"
+  | "seo"
+  | "blog"
+  | "blog-categories"
+  | "users"
   | "account";
 
 interface Props {
@@ -136,6 +156,10 @@ interface Props {
   initialHeroSlides: HeroSlideData[];
   initialTechnologies: TechnologyIconData[];
   initialAbout: AboutPageData;
+  initialContactConfig: ContactFormConfigData;
+  initialPageSeo: PageSeoData[];
+  initialBlogPosts: BlogPostData[];
+  initialBlogCategories: BlogCategoryData[];
   dbConnected: boolean;
   dbError?: string;
   logoutAction: () => Promise<void>;
@@ -158,6 +182,10 @@ export default function AdminDashboardClient({
   initialHeroSlides,
   initialTechnologies,
   initialAbout,
+  initialContactConfig,
+  initialPageSeo,
+  initialBlogPosts,
+  initialBlogCategories,
   dbConnected,
   dbError,
   logoutAction,
@@ -189,16 +217,24 @@ export default function AdminDashboardClient({
   const [servicesSubPanel, setServicesSubPanel] = useState<"visual" | "content">(
     "visual"
   );
+  const [inquiriesSubPanel, setInquiriesSubPanel] = useState<
+    "inbox" | "form"
+  >("inbox");
   const [showExportJsonModal, setShowExportJsonModal] = useState(false);
 
-  // Add Project Form State
+  // Add / Edit Project Form State
   const [showAddProject, setShowAddProject] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("Full-Stack");
   const [newDescription, setNewDescription] = useState("");
+  const [newBadge, setNewBadge] = useState("Client Work");
+  const [newImageUrl, setNewImageUrl] = useState("");
   const [newMetrics, setNewMetrics] = useState("");
   const [newTech, setNewTech] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [newFeatured, setNewFeatured] = useState(true);
+  const [newSortOrder, setNewSortOrder] = useState(0);
 
   // Admin Account Forms State
   const [newAdminEmail, setNewAdminEmail] = useState("");
@@ -260,7 +296,37 @@ export default function AdminDashboardClient({
   };
 
   // --- Projects Handlers ---
-  const handleAddProject = (e: React.FormEvent) => {
+  const resetProjectForm = () => {
+    setEditingProjectId(null);
+    setNewTitle("");
+    setNewCategory("Full-Stack");
+    setNewDescription("");
+    setNewBadge("Client Work");
+    setNewImageUrl("");
+    setNewMetrics("");
+    setNewTech("");
+    setNewUrl("");
+    setNewFeatured(true);
+    setNewSortOrder(projects.length);
+    setShowAddProject(false);
+  };
+
+  const openEditProject = (project: AdminProject) => {
+    setEditingProjectId(project.id);
+    setNewTitle(project.title);
+    setNewCategory(project.category);
+    setNewDescription(project.description || "");
+    setNewBadge(project.badge || "Client Work");
+    setNewImageUrl(project.imageUrl || "");
+    setNewMetrics("");
+    setNewTech(project.tech.join(", "));
+    setNewUrl(project.liveUrl === "#" ? "" : project.liveUrl);
+    setNewFeatured(project.featured);
+    setNewSortOrder(project.sortOrder);
+    setShowAddProject(true);
+  };
+
+  const handleSaveProject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
@@ -269,31 +335,44 @@ export default function AdminDashboardClient({
       .map((t) => t.trim())
       .filter(Boolean);
 
+    const payload = {
+      title: newTitle.trim(),
+      category: newCategory.trim() || "Full-Stack",
+      description: newDescription.trim(),
+      metrics: newBadge.trim() || "Client Work",
+      badge: newBadge.trim() || "Client Work",
+      imageUrl: newImageUrl.trim() || "/assets/image.png",
+      tech: techList,
+      liveUrl: newUrl.trim() || "#",
+      featured: newFeatured,
+      sortOrder: Number.isFinite(newSortOrder) ? newSortOrder : 0,
+    };
+
     setActionError(null);
     startTransition(async () => {
-      const res = await addProjectAction({
-        title: newTitle.trim(),
-        category: newCategory.trim() || "Full-Stack",
-        description: newDescription.trim(),
-        metrics: newMetrics.trim() || "Production Ready",
-        tech: techList,
-        liveUrl: newUrl.trim() || "#",
-        featured: true,
-      });
+      const res = editingProjectId
+        ? await updateProjectAction({ id: editingProjectId, ...payload })
+        : await addProjectAction(payload);
 
       if (!res.success || !res.data) {
         setActionError(res.error ?? "Failed to save project.");
         return;
       }
 
-      setProjects((prev) => [res.data!, ...prev]);
-      setNewTitle("");
-      setNewDescription("");
-      setNewMetrics("");
-      setNewTech("");
-      setNewUrl("");
-      setShowAddProject(false);
-      notify(`Saved project "${res.data.title}".`);
+      setProjects((prev) => {
+        const next = editingProjectId
+          ? prev.map((item) => (item.id === editingProjectId ? res.data! : item))
+          : [res.data!, ...prev];
+        return [...next].sort(
+          (a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title)
+        );
+      });
+      resetProjectForm();
+      notify(
+        editingProjectId
+          ? `Updated project "${res.data.title}".`
+          : `Saved project "${res.data.title}".`
+      );
     });
   };
 
@@ -686,7 +765,7 @@ export default function AdminDashboardClient({
           </button>
         </form>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
           <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
             <span>Published Reviews</span>
@@ -718,6 +797,7 @@ export default function AdminDashboardClient({
           </div>
         </div>
       </div>
+      <BlogAnalyticsCards posts={initialBlogPosts} showManageLink />
       </div>
       )}
        {section === "site" && (
@@ -1713,54 +1793,76 @@ export default function AdminDashboardClient({
                 Projects Showcase
               </h1>
               <p className="text-xs text-zinc-400">
-                Manage featured case studies and live links.
+                Projects marked featured appear on the homepage carousel.
               </p>
             </div>
-             <button
+            <button
               type="button"
-              onClick={() => setShowAddProject(!showAddProject)}
+              onClick={() => {
+                if (showAddProject) {
+                  resetProjectForm();
+                  return;
+                }
+                setEditingProjectId(null);
+                setNewSortOrder(projects.length);
+                setShowAddProject(true);
+              }}
               className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-medium px-4 py-2.5 transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add Project
             </button>
           </div>
-           {showAddProject && (
+          {showAddProject && (
             <form
-              onSubmit={handleAddProject}
+              onSubmit={handleSaveProject}
               className="mb-6 rounded-2xl bg-[#09090D] border border-blue-500/30 p-6 grid grid-cols-1 sm:grid-cols-2 gap-4"
             >
               <input
                 type="text"
                 required
-                placeholder="Project Title (e.g. MiOps ERP)"
+                placeholder="Project Title"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 className={inputCls}
               />
               <input
                 type="text"
-                placeholder="Category (e.g. Enterprise / ERP)"
+                placeholder="Category (e.g. E-Commerce & Retail)"
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
                 className={inputCls}
               />
               <input
                 type="text"
-                placeholder="Key Metric (e.g. 99/100 Lighthouse)"
-                value={newMetrics}
-                onChange={(e) => setNewMetrics(e.target.value)}
+                placeholder="Badge (e.g. Client Work)"
+                value={newBadge}
+                onChange={(e) => setNewBadge(e.target.value)}
                 className={inputCls}
               />
               <input
                 type="text"
-                placeholder="Tech Stack (comma separated: Next.js, Prisma)"
-                value={newTech}
-                onChange={(e) => setNewTech(e.target.value)}
+                placeholder="Image path (/assets/project.png)"
+                value={newImageUrl}
+                onChange={(e) => setNewImageUrl(e.target.value)}
                 className={inputCls}
               />
+              <input
+                type="number"
+                placeholder="Sort order"
+                value={newSortOrder}
+                onChange={(e) => setNewSortOrder(Number(e.target.value) || 0)}
+                className={`${inputCls} sm:col-span-2`}
+              />
+              <input
+                type="text"
+                placeholder="Tech tags (comma separated)"
+                value={newTech}
+                onChange={(e) => setNewTech(e.target.value)}
+                className={`${inputCls} sm:col-span-2`}
+              />
               <textarea
-                rows={2}
+                rows={3}
                 placeholder="Short description"
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
@@ -1773,10 +1875,18 @@ export default function AdminDashboardClient({
                 onChange={(e) => setNewUrl(e.target.value)}
                 className={`${inputCls} sm:col-span-2`}
               />
+              <label className="sm:col-span-2 flex items-center gap-2 text-xs text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={newFeatured}
+                  onChange={(e) => setNewFeatured(e.target.checked)}
+                />
+                Featured on homepage showcase
+              </label>
               <div className="sm:col-span-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddProject(false)}
+                  onClick={resetProjectForm}
                   className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
                 >
                   Cancel
@@ -1786,58 +1896,91 @@ export default function AdminDashboardClient({
                   disabled={isPending}
                   className="px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white text-xs font-medium"
                 >
-                  Save Project
+                  {editingProjectId ? "Update Project" : "Save Project"}
                 </button>
               </div>
             </form>
           )}
-           {projects.length === 0 ? (
+          {projects.length === 0 ? (
             <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-              No projects saved yet. Click &ldquo;Add Project&rdquo; to create
-              one.
+              No projects saved yet. Click &ldquo;Add Project&rdquo; or seed
+              defaults to populate the homepage showcase.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {projects.map((proj) => (
                 <div
                   key={proj.id}
-                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex items-start justify-between gap-4"
+                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex gap-4"
                 >
-                  <div>
-                    <span className="text-[11px] font-mono text-blue-400">
-                      {proj.category}
-                    </span>
-                    <h3 className="text-base font-semibold text-white mt-0.5">
+                  <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-black/40">
+                    {proj.imageUrl ? (
+                      <Image
+                        src={proj.imageUrl}
+                        alt={proj.title}
+                        fill
+                        className="object-cover object-top"
+                        sizes="112px"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-[10px] text-zinc-600">
+                        No image
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-mono text-blue-400">
+                        {proj.category}
+                      </span>
+                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-zinc-400">
+                        {proj.badge || "Client Work"}
+                      </span>
+                      {!proj.featured && (
+                        <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300">
+                          Hidden
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-base font-semibold text-white">
                       {proj.title}
                     </h3>
                     {proj.description && (
-                      <p className="text-xs text-zinc-400 mt-1">
+                      <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
                         {proj.description}
                       </p>
                     )}
-                    <p className="text-xs text-zinc-500 mt-1 mb-3">
-                      {proj.metrics}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                       {proj.tech.map((t) => (
                         <span
                           key={t}
-                          className="text-[11px] bg-white/[0.04] border border-white/[0.06] text-zinc-300 px-2 py-0.5 rounded"
+                          className="rounded bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 text-[11px] text-zinc-300"
                         >
                           {t}
                         </span>
                       ))}
                     </div>
                   </div>
-                   <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => deleteProject(proj.id)}
-                    aria-label="Delete project"
-                    className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-2">
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => openEditProject(proj)}
+                      aria-label="Edit project"
+                      className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-2 text-zinc-300 hover:text-white disabled:opacity-60"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => deleteProject(proj.id)}
+                      aria-label="Delete project"
+                      className="rounded-xl border border-red-500/20 bg-red-500/10 p-2 text-red-400 hover:bg-red-500/20 disabled:opacity-60"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1847,69 +1990,159 @@ export default function AdminDashboardClient({
        {/* TAB 3: CONTACT INQUIRIES */}
       {section === "inquiries" && (
         <section className="space-y-4">
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold text-white">
-              Client Inquiries
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Messages submitted through your portfolio contact CTA.
-            </p>
-          </div>
-           {inquiries.length === 0 ? (
-            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-              No inquiries yet.
+          <div className="mb-2 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h1 className="text-2xl font-semibold text-white">
+                Contact & Inquiries
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Review `/contact` submissions and configure form fields / service options.
+              </p>
             </div>
-          ) : (
-            inquiries.map((inq) => (
-              <div
-                key={inq.id}
-                className={`rounded-2xl bg-[#09090D] border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                  inq.read ? "border-white/[0.06]" : "border-blue-500/30"
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setInquiriesSubPanel("inbox")}
+                className={`rounded-full px-4 py-2 text-xs font-medium ${
+                  inquiriesSubPanel === "inbox"
+                    ? "bg-white text-black"
+                    : "border border-white/15 text-zinc-300"
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {!inq.read && (
-                      <span className="w-2 h-2 rounded-full bg-blue-400" />
-                    )}
-                    <h3 className="text-sm font-semibold text-white">
-                      {inq.name}
-                    </h3>
-                    <span className="text-xs text-zinc-500">
-                      ({inq.email})
-                    </span>
-                    {inq.budget && (
-                      <span className="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
-                        {inq.budget}
-                      </span>
-                    )}
+                Inbox
+              </button>
+              <button
+                type="button"
+                onClick={() => setInquiriesSubPanel("form")}
+                className={`rounded-full px-4 py-2 text-xs font-medium ${
+                  inquiriesSubPanel === "form"
+                    ? "bg-white text-black"
+                    : "border border-white/15 text-zinc-300"
+                }`}
+              >
+                Form builder
+              </button>
+            </div>
+          </div>
+
+          {inquiriesSubPanel === "form" ? (
+            <ContactFormSettingsPanel initialConfig={initialContactConfig} />
+          ) : inquiries.length === 0 ? (
+            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
+              No inquiries yet. Submissions from `/contact` will appear here.
+            </div>
+          ) : (
+            inquiries.map((inq) => {
+              const extraFields = Object.entries(inq.fields || {}).filter(
+                ([key]) =>
+                  !["name", "email", "message", "service", "budget"].includes(key)
+              );
+              return (
+                <div
+                  key={inq.id}
+                  className={`rounded-2xl bg-[#09090D] border p-5 flex flex-col gap-4 ${
+                    inq.read ? "border-white/[0.06]" : "border-blue-500/30"
+                  }`}
+                >
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {!inq.read && (
+                          <span className="w-2 h-2 rounded-full bg-blue-400" />
+                        )}
+                        <h3 className="text-sm font-semibold text-white">
+                          {inq.name}
+                        </h3>
+                        <span className="text-xs text-zinc-500">
+                          ({inq.email})
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          {inq.createdAt}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {inq.service && (
+                          <span className="text-[11px] font-mono bg-blue-500/10 text-blue-300 px-2 py-0.5 rounded">
+                            {inq.service}
+                          </span>
+                        )}
+                        {inq.budget && (
+                          <span className="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                            {inq.budget}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-zinc-300 whitespace-pre-wrap">
+                        {inq.message}
+                      </p>
+                      {extraFields.length > 0 && (
+                        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {extraFields.map(([key, value]) => (
+                            <div
+                              key={key}
+                              className="rounded-xl border border-white/[0.06] bg-black/30 px-3 py-2"
+                            >
+                              <dt className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                                {key}
+                              </dt>
+                              <dd className="mt-1 text-xs text-zinc-200">
+                                {value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => toggleInquiryRead(inq.id)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-60"
+                      >
+                        {inq.read ? "Mark Unread" : "Mark Read"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => deleteInquiry(inq.id)}
+                        aria-label="Delete inquiry"
+                        className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-sm text-zinc-300">{inq.message}</p>
                 </div>
-                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => toggleInquiryRead(inq.id)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-60"
-                  >
-                    {inq.read ? "Mark Unread" : "Mark Read"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => deleteInquiry(inq.id)}
-                    aria-label="Delete inquiry"
-                    className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </section>
       )}
+      {section === "seo" && <SeoSettingsPanel initialPages={initialPageSeo} />}
+
+      {section === "blog" && (
+        <BlogSettingsPanel
+          initialPosts={initialBlogPosts}
+          initialCategories={initialBlogCategories}
+        />
+      )}
+
+      {section === "blog-categories" && (
+        <BlogCategoriesPanel initialCategories={initialBlogCategories} />
+      )}
+
+      {section === "users" && (
+        <UsersSettingsPanel
+          initialAuthorName={
+            initialSiteSettings.authorName ||
+            initialSiteSettings.mainHeading ||
+            "Muhammad Umair"
+          }
+          initialAuthorImageUrl={initialSiteSettings.authorImageUrl || ""}
+        />
+      )}
+
        {/* TAB 4: ADMIN ACCOUNTS (EMAIL + HASHED PASSWORD) */}
       {section === "account" && (
         <section className="space-y-6">

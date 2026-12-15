@@ -33,6 +33,10 @@ export default async function AdminSectionPage({
       initialHeroSlides={data.homeContent.heroSlides}
       initialTechnologies={data.homeContent.technologies}
       initialAbout={data.aboutPage}
+      initialContactConfig={data.contactConfig}
+      initialPageSeo={data.pageSeo}
+      initialBlogPosts={data.blogPosts}
+      initialBlogCategories={data.blogCategories}
       dbConnected={data.dbConnected}
       dbError={data.dbError}
       logoutAction={logoutAdminAction}

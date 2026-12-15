@@ -49,7 +49,7 @@ export const DEFAULT_ABOUT_PAGE: AboutPageData = {
   body:
     "Every engagement is handled hands-on. From information architecture and interface systems to APIs, admin tools, and deployment, the goal is software your team can run after launch—not a black box that only works in a demo.",
   primaryCtaLabel: "Start a conversation",
-  primaryCtaHref: "/#contact",
+  primaryCtaHref: "/contact",
   secondaryCtaLabel: "Explore services",
   secondaryCtaHref: "/services",
   valuesEyebrow: "Principles",
@@ -141,7 +141,7 @@ export const DEFAULT_ABOUT_PAGE: AboutPageData = {
   ctaBody:
     "Tell me about the audience, constraints, and what the next version needs to do. No pressure—just a clear conversation about what’s possible.",
   ctaLabel: "Talk about your project",
-  ctaHref: "/#contact",
+  ctaHref: "/contact",
 };
 
 function parseJsonArray<T>(raw: string | null | undefined, fallback: T[]): T[] {

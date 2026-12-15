@@ -8,15 +8,15 @@ import CanvasBackground from "../components/ui/CanvasBackground";
 import { Reveal } from "../components/ui/MotionReveal";
 import { getHomeContent } from "../lib/siteContent";
 import { getServicesData } from "../lib/services";
+import { buildPageMetadata, getPageSeo } from "../lib/seo";
 import ServiceBadgeIcon from "../components/Home/ServiceBadgeIcon";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { site } = await getHomeContent();
-  const { config } = await getServicesData();
-  return {
-    title: `Services | ${site.mainHeading}`,
-    description: config.subheading,
-  };
+  const [{ site }, seo] = await Promise.all([
+    getHomeContent(),
+    getPageSeo("services"),
+  ]);
+  return buildPageMetadata(seo, { siteName: site.mainHeading });
 }
 
 export default async function ServicesIndexPage() {

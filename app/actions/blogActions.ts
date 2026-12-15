@@ -1,0 +1,243 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { requireAdminSession } from "../lib/adminAuth";
+import {
+  slugifyBlog,
+  type BlogPostData,
+  type BlogStatus,
+} from "../lib/blogDefaults";
+import { isDatabaseConfigured, prisma } from "../lib/prisma";
+import type { AdminActionResult } from "./adminActions";
+
+function revalidateBlog(slug?: string) {
+  updateTag("blog");
+  revalidatePath("/blog");
+  revalidatePath("/admin/blog");
+  revalidatePath("/admin/blog/categories");
+  if (slug) revalidatePath(`/blog/${slug}`);
+}
+
+export async function saveBlogCategoryAction(input: {
+  id?: string;
+  name: string;
+  slug?: string;
+  sortOrder?: number;
+}): Promise<AdminActionResult<{ id: string; name: string; slug: string; sortOrder: number }>> {
+  try {
+    await requireAdminSession();
+    const name = input.name.trim();
+    if (!name) return { success: false, error: "Category name is required." };
+    const slug = slugifyBlog(input.slug || name);
+    if (!slug) return { success: false, error: "Category slug is required." };
+
+    const data = {
+      name,
+      slug,
+      sortOrder: typeof input.sortOrder === "number" ? input.sortOrder : 0,
+    };
+
+    const saved = input.id
+      ? await prisma.blogCategory.update({ where: { id: input.id }, data })
+      : await prisma.blogCategory.create({ data });
+
+    revalidateBlog();
+    return {
+      success: true,
+      data: {
+        id: saved.id,
+        name: saved.name,
+        slug: saved.slug,
+        sortOrder: saved.sortOrder,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to save blog category:", error);
+    return { success: false, error: "Could not save category." };
+  }
+}
+
+export async function deleteBlogCategoryAction(
+  id: string
+): Promise<AdminActionResult> {
+  try {
+    await requireAdminSession();
+    await prisma.blogCategory.delete({ where: { id } });
+    revalidateBlog();
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete blog category:", error);
+    return { success: false, error: "Could not delete category." };
+  }
+}
+
+export async function saveBlogPostAction(input: {
+  id?: string;
+  title: string;
+  slug?: string;
+  description: string;
+  contentHtml: string;
+  coverImageUrl: string;
+  keywords: string[];
+  status: BlogStatus;
+  categoryIds: string[];
+}): Promise<AdminActionResult<BlogPostData>> {
+  try {
+    await requireAdminSession();
+    const title = input.title.trim();
+    if (!title) return { success: false, error: "Blog title is required." };
+
+    const slug = slugifyBlog(input.slug || title);
+    if (!slug) return { success: false, error: "Blog slug is required." };
+
+    const description = input.description.trim();
+    if (!description) {
+      return { success: false, error: "Blog description is required." };
+    }
+
+    const status: BlogStatus =
+      input.status === "published" ? "published" : "draft";
+    const keywords = input.keywords.map((item) => item.trim()).filter(Boolean);
+    const categoryIds = Array.from(new Set(input.categoryIds.filter(Boolean)));
+
+    const siteAuthor = await prisma.siteSettings.findUnique({
+      where: { id: "default" },
+      select: { authorName: true, authorImageUrl: true, mainHeading: true },
+    });
+    const authorName =
+      siteAuthor?.authorName?.trim() ||
+      siteAuthor?.mainHeading?.trim() ||
+      "Muhammad Umair";
+    const authorImageUrl = siteAuthor?.authorImageUrl?.trim() || "";
+
+    const saved = await prisma.$transaction(async (tx) => {
+      let publishedAt: Date | null = null;
+      if (status === "published") {
+        if (input.id) {
+          const existing = await tx.blogPost.findUnique({
+            where: { id: input.id },
+            select: { publishedAt: true },
+          });
+          publishedAt = existing?.publishedAt ?? new Date();
+        } else {
+          publishedAt = new Date();
+        }
+      }
+
+      const baseData = {
+        title,
+        slug,
+        description,
+        contentHtml: input.contentHtml || "<p></p>",
+        coverImageUrl: input.coverImageUrl.trim(),
+        keywordsJson: JSON.stringify(keywords),
+        status,
+        authorName,
+        authorImageUrl,
+        publishedAt,
+      };
+
+      const post = input.id
+        ? await tx.blogPost.update({
+            where: { id: input.id },
+            data: baseData,
+          })
+        : await tx.blogPost.create({ data: baseData });
+
+      await tx.blogPostCategory.deleteMany({ where: { postId: post.id } });
+      if (categoryIds.length) {
+        await tx.blogPostCategory.createMany({
+          data: categoryIds.map((categoryId) => ({
+            postId: post.id,
+            categoryId,
+          })),
+        });
+      }
+
+      return tx.blogPost.findUniqueOrThrow({
+        where: { id: post.id },
+        include: { categories: { include: { category: true } } },
+      });
+    });
+
+    revalidateBlog(saved.slug);
+
+    return {
+      success: true,
+      data: {
+        id: saved.id,
+        title: saved.title,
+        slug: saved.slug,
+        description: saved.description,
+        contentHtml: saved.contentHtml,
+        coverImageUrl: saved.coverImageUrl,
+        keywords,
+        status,
+        viewCount: saved.viewCount,
+        authorName: saved.authorName,
+        authorImageUrl: saved.authorImageUrl || "",
+        publishedAt: saved.publishedAt
+          ? saved.publishedAt.toISOString().slice(0, 10)
+          : null,
+        createdAt: saved.createdAt.toISOString().slice(0, 10),
+        updatedAt: saved.updatedAt.toISOString().slice(0, 10),
+        categoryIds,
+        categories: saved.categories.map((item) => ({
+          id: item.category.id,
+          name: item.category.name,
+          slug: item.category.slug,
+          sortOrder: item.category.sortOrder,
+        })),
+      },
+    };
+  } catch (error) {
+    console.error("Failed to save blog post:", error);
+    return {
+      success: false,
+      error:
+        "Could not save blog post. Run `npx prisma db push` if tables are missing.",
+    };
+  }
+}
+
+export async function deleteBlogPostAction(
+  id: string
+): Promise<AdminActionResult> {
+  try {
+    await requireAdminSession();
+    const existing = await prisma.blogPost.findUnique({ where: { id } });
+    await prisma.blogPost.delete({ where: { id } });
+    revalidateBlog(existing?.slug);
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete blog post:", error);
+    return { success: false, error: "Could not delete blog post." };
+  }
+}
+
+export async function recordBlogViewAction(
+  slug: string
+): Promise<AdminActionResult<{ viewCount: number }>> {
+  if (!isDatabaseConfigured()) {
+    return { success: true, data: { viewCount: 0 } };
+  }
+
+  try {
+    const updated = await prisma.blogPost.updateMany({
+      where: { slug, status: "published" },
+      data: { viewCount: { increment: 1 } },
+    });
+    if (!updated.count) {
+      return { success: false, error: "Post not found." };
+    }
+    const post = await prisma.blogPost.findUnique({
+      where: { slug },
+      select: { viewCount: true },
+    });
+    updateTag("blog");
+    return { success: true, data: { viewCount: post?.viewCount ?? 0 } };
+  } catch (error) {
+    console.error("Failed to record blog view:", error);
+    return { success: false, error: "Could not record view." };
+  }
+}

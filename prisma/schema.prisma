@@ -37,21 +37,45 @@ model Project {
   category    String
   description String   @db.Text
   metrics     String
+  badge       String   @default("Client Work")
+  imageUrl    String   @default("")
   tech        String // JSON string array e.g. '["Next.js","Prisma"]'
   liveUrl     String
   githubUrl   String?
   featured    Boolean  @default(false)
+  sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
 }
 
 model Inquiry {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  budget    String?
-  message   String   @db.Text
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  name       String
+  email      String
+  budget     String?
+  service    String   @default("")
+  message    String   @db.Text
+  fieldsJson String   @default("{}") @db.Text
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model ContactFormConfig {
+  id              String   @id @default("default")
+  eyebrow         String   @default("Contact")
+  heading         String   @default("Let us begin with a conversation.")
+  summary         String   @default("") @db.Text
+  formHeading     String   @default("Tell us about your project")
+  formSubheading  String   @default("We respond on working days · No spam, ever")
+  email           String   @default("rajputumair0301@gmail.com")
+  phone           String   @default("")
+  location        String   @default("Pakistan · Available worldwide")
+  hours           String   @default("Mon - Fri, 9 - 6 PKT")
+  serviceOptions  String   @default("[]") @db.Text
+  fieldsJson      String   @default("[]") @db.Text
+  faqsJson        String   @default("[]") @db.Text
+  ctaHeading      String   @default("Ready to start building?")
+  ctaBody         String   @default("") @db.Text
+  updatedAt       DateTime @updatedAt
 }
 
 model ServicesSectionConfig {
@@ -117,6 +141,8 @@ model SiteSettings {
   faviconUrl     String   @default("") @db.Text
   mainHeading    String   @default("Muhammad Umair")
   primaryHeading String   @default("Full-Stack Developer")
+  authorName     String   @default("Muhammad Umair")
+  authorImageUrl String   @default("") @db.Text
   updatedAt      DateTime @updatedAt
 }
 
@@ -192,4 +218,51 @@ model AboutPage {
   ctaLabel           String   @default("Talk about your project")
   ctaHref            String   @default("/#contact")
   updatedAt          DateTime @updatedAt
+}
+
+model PageSeo {
+  id               String   @id // page key e.g. home, about, contact, services, leave-review, service:slug
+  label            String
+  path             String
+  metaTitle        String   @default("")
+  metaDescription  String   @db.Text
+  keywords         String   @default("") @db.Text
+  twitterImageUrl  String   @default("") @db.Text
+  updatedAt        DateTime @updatedAt
+}
+
+model BlogCategory {
+  id        String             @id @default(cuid())
+  name      String
+  slug      String             @unique
+  sortOrder Int                @default(0)
+  createdAt DateTime           @default(now())
+  posts     BlogPostCategory[]
+}
+
+model BlogPost {
+  id            String             @id @default(cuid())
+  title         String
+  slug          String             @unique
+  description   String             @db.Text
+  contentHtml   String             @db.Text
+  coverImageUrl String             @default("") @db.Text
+  keywordsJson  String             @default("[]") @db.Text
+  status        String             @default("draft") // draft | published
+  viewCount     Int                @default(0)
+  authorName    String             @default("")
+  authorImageUrl String            @default("") @db.Text
+  publishedAt   DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  categories    BlogPostCategory[]
+}
+
+model BlogPostCategory {
+  postId     String
+  categoryId String
+  post       BlogPost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  category   BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([postId, categoryId])
 }

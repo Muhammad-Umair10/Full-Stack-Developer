@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ReviewForm from "../components/ReviewForm";
+import { getHomeContent } from "../lib/siteContent";
+import { buildPageMetadata, getPageSeo } from "../lib/seo";
 
-export const metadata: Metadata = {
-  title: "Leave a Review | Muhammad Umair",
-  description:
-    "Share feedback on working with Muhammad Umair on your custom web application, storefront, or software system.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [{ site }, seo] = await Promise.all([
+    getHomeContent(),
+    getPageSeo("leave-review"),
+  ]);
+  return buildPageMetadata(seo, { siteName: site.mainHeading });
+}
 
 export default function LeaveReviewPage() {
   return (

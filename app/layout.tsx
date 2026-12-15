@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { getHomeContent } from "./lib/siteContent";
+import { buildPageMetadata, getPageSeo } from "./lib/seo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,13 +15,14 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { site } = await getHomeContent();
-  const title = `${site.mainHeading} | ${site.primaryHeading}`;
-  const description = `${site.mainHeading} is a ${site.primaryHeading.toLowerCase()} building modern web applications.`;
+  const [{ site }, seo] = await Promise.all([
+    getHomeContent(),
+    getPageSeo("home"),
+  ]);
+  const meta = buildPageMetadata(seo, { siteName: site.mainHeading });
 
   return {
-    title,
-    description,
+    ...meta,
     icons: site.faviconUrl
       ? {
           icon: [{ url: site.faviconUrl }],

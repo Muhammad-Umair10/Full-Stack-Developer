@@ -8,6 +8,8 @@ export interface SiteSettingsData {
   faviconUrl: string;
   mainHeading: string;
   primaryHeading: string;
+  authorName: string;
+  authorImageUrl: string;
 }
 
 export interface HeroCopy {
@@ -47,6 +49,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsData = {
   faviconUrl: "",
   mainHeading: "Muhammad Umair",
   primaryHeading: "Full-Stack Developer",
+  authorName: "Muhammad Umair",
+  authorImageUrl: "",
 };
 
 export const DEFAULT_HERO: HeroSectionData = {

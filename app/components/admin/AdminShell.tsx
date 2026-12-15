@@ -12,14 +12,17 @@ import {
   Mail,
   Menu,
   MessageSquareQuote,
+  Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Terminal,
   Type,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import type { AdminNavCounts } from "../../lib/adminData";
@@ -34,6 +37,10 @@ type AdminSection =
   | "reviews"
   | "projects"
   | "inquiries"
+  | "seo"
+  | "blog"
+  | "blog-categories"
+  | "users"
   | "account";
 
 const NAV_ITEMS: {
@@ -60,7 +67,10 @@ const NAV_ITEMS: {
   { section: "about", href: "/admin/about", label: "About page", icon: UserRound },
   { section: "reviews", href: "/admin/reviews", label: "Reviews", icon: MessageSquareQuote },
   { section: "projects", href: "/admin/projects", label: "Projects", icon: FolderKanban },
+  { section: "blog", href: "/admin/blog", label: "Blog", icon: Newspaper },
+  { section: "users", href: "/admin/users", label: "Users", icon: Users },
   { section: "inquiries", href: "/admin/inquiries", label: "Inquiries", icon: Mail },
+  { section: "seo", href: "/admin/seo", label: "SEO & Social", icon: Search },
   { section: "account", href: "/admin/account", label: "Admin Accounts", icon: ShieldCheck },
 ];
 
@@ -72,7 +82,11 @@ function resolveSection(pathname: string): AdminSection {
   if (pathname.startsWith("/admin/about")) return "about";
   if (pathname.startsWith("/admin/reviews")) return "reviews";
   if (pathname.startsWith("/admin/projects")) return "projects";
+  if (pathname.startsWith("/admin/blog/categories")) return "blog-categories";
+  if (pathname.startsWith("/admin/blog")) return "blog";
+  if (pathname.startsWith("/admin/users")) return "users";
   if (pathname.startsWith("/admin/inquiries")) return "inquiries";
+  if (pathname.startsWith("/admin/seo")) return "seo";
   if (pathname.startsWith("/admin/account")) return "account";
   return "dashboard";
 }
@@ -163,7 +177,10 @@ export default function AdminShell({
           <nav className="mt-6 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = activeSection === item.section;
+              const active =
+                activeSection === item.section ||
+                (item.section === "blog" &&
+                  activeSection === "blog-categories");
               const badge = badgeFor(item.section);
               return (
                 <Link

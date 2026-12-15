@@ -23,10 +23,13 @@ export interface SerializedProject {
   category: string;
   description: string;
   metrics: string;
+  badge: string;
+  imageUrl: string;
   tech: string[];
   liveUrl: string;
   githubUrl: string | null;
   featured: boolean;
+  sortOrder: number;
   createdAt: string;
 }
 
@@ -91,15 +94,50 @@ export async function deleteReviewAction(
   }
 }
 
+function serializeProject(created: {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  metrics: string;
+  badge: string;
+  imageUrl: string;
+  tech: string;
+  liveUrl: string;
+  githubUrl: string | null;
+  featured: boolean;
+  sortOrder: number;
+  createdAt: Date;
+}): SerializedProject {
+  return {
+    id: created.id,
+    title: created.title,
+    category: created.category,
+    description: created.description,
+    metrics: created.metrics,
+    badge: created.badge,
+    imageUrl: created.imageUrl,
+    tech: parseTechStack(created.tech),
+    liveUrl: created.liveUrl,
+    githubUrl: created.githubUrl,
+    featured: created.featured,
+    sortOrder: created.sortOrder,
+    createdAt: created.createdAt.toISOString().slice(0, 10),
+  };
+}
+
 export async function addProjectAction(input: {
   title: string;
   category: string;
   description?: string;
-  metrics: string;
+  metrics?: string;
+  badge?: string;
+  imageUrl?: string;
   tech: string[];
   liveUrl: string;
   githubUrl?: string;
   featured?: boolean;
+  sortOrder?: number;
 }): Promise<AdminActionResult<SerializedProject>> {
   try {
     await requireAdminSession();
@@ -108,39 +146,35 @@ export async function addProjectAction(input: {
       return { success: false, error: "Project title is required." };
     }
 
+    const count = await prisma.project.count();
     const created = await prisma.project.create({
       data: {
         title,
         category: input.category.trim() || "Full-Stack",
         description:
           input.description?.trim() ||
-          input.metrics.trim() ||
+          input.metrics?.trim() ||
           "Custom production build.",
-        metrics: input.metrics.trim() || "Production Ready",
+        metrics: input.metrics?.trim() || "Production Ready",
+        badge: input.badge?.trim() || "Client Work",
+        imageUrl: input.imageUrl?.trim() || "/assets/image.png",
         tech: JSON.stringify(input.tech),
         liveUrl: input.liveUrl.trim() || "#",
         githubUrl: input.githubUrl?.trim() || null,
         featured: input.featured ?? true,
+        sortOrder:
+          typeof input.sortOrder === "number" ? input.sortOrder : count,
       },
     });
 
+    updateTag("projects");
     revalidatePath("/admin");
+    revalidatePath("/admin/projects");
     revalidatePath("/");
 
     return {
       success: true,
-      data: {
-        id: created.id,
-        title: created.title,
-        category: created.category,
-        description: created.description,
-        metrics: created.metrics,
-        tech: parseTechStack(created.tech),
-        liveUrl: created.liveUrl,
-        githubUrl: created.githubUrl,
-        featured: created.featured,
-        createdAt: created.createdAt.toISOString().slice(0, 10),
-      },
+      data: serializeProject(created),
     };
   } catch (error) {
     console.error("Failed to add project:", error);
@@ -151,13 +185,72 @@ export async function addProjectAction(input: {
   }
 }
 
+export async function updateProjectAction(input: {
+  id: string;
+  title: string;
+  category: string;
+  description?: string;
+  metrics?: string;
+  badge?: string;
+  imageUrl?: string;
+  tech: string[];
+  liveUrl: string;
+  githubUrl?: string;
+  featured?: boolean;
+  sortOrder?: number;
+}): Promise<AdminActionResult<SerializedProject>> {
+  try {
+    await requireAdminSession();
+    const title = input.title.trim();
+    if (!title) {
+      return { success: false, error: "Project title is required." };
+    }
+
+    const updated = await prisma.project.update({
+      where: { id: input.id },
+      data: {
+        title,
+        category: input.category.trim() || "Full-Stack",
+        description:
+          input.description?.trim() ||
+          input.metrics?.trim() ||
+          "Custom production build.",
+        metrics: input.metrics?.trim() || "Production Ready",
+        badge: input.badge?.trim() || "Client Work",
+        imageUrl: input.imageUrl?.trim() || "/assets/image.png",
+        tech: JSON.stringify(input.tech),
+        liveUrl: input.liveUrl.trim() || "#",
+        githubUrl: input.githubUrl?.trim() || null,
+        featured: input.featured ?? true,
+        sortOrder:
+          typeof input.sortOrder === "number" ? input.sortOrder : undefined,
+      },
+    });
+
+    updateTag("projects");
+    revalidatePath("/admin");
+    revalidatePath("/admin/projects");
+    revalidatePath("/");
+
+    return { success: true, data: serializeProject(updated) };
+  } catch (error) {
+    console.error("Failed to update project:", error);
+    return {
+      success: false,
+      error: "Could not update project.",
+    };
+  }
+}
+
 export async function deleteProjectAction(
   id: string
 ): Promise<AdminActionResult> {
   try {
     await requireAdminSession();
     await prisma.project.delete({ where: { id } });
+    updateTag("projects");
     revalidatePath("/admin");
+    revalidatePath("/admin/projects");
     revalidatePath("/");
     return { success: true };
   } catch (error) {
@@ -412,39 +505,22 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
     ]);
 
     if (projectCount === 0) {
+      const { DEFAULT_SHOWCASE_PROJECTS } = await import(
+        "../lib/projectsDefaults"
+      );
       await prisma.project.createMany({
-        data: [
-          {
-            title: "MiOps Enterprise ERP",
-            category: "Enterprise / ERP",
-            description:
-              "Procurement, inventory reconciliation, and relational stock control platform built with strict PostgreSQL integrity.",
-            metrics: "Strict relational integrity with PostgreSQL & Prisma",
-            tech: JSON.stringify([
-              "Next.js",
-              "TypeScript",
-              "Prisma",
-              "PostgreSQL",
-            ]),
-            liveUrl: "#",
-            featured: true,
-          },
-          {
-            title: "Shift Run E-Commerce",
-            category: "E-Commerce",
-            description:
-              "Headless footwear storefront powered by Lunar PHP and Next.js.",
-            metrics: "Headless architecture powered by Lunar PHP & Next.js",
-            tech: JSON.stringify([
-              "Next.js",
-              "Lunar PHP",
-              "Laravel",
-              "Tailwind CSS",
-            ]),
-            liveUrl: "#",
-            featured: true,
-          },
-        ],
+        data: DEFAULT_SHOWCASE_PROJECTS.map((project) => ({
+          title: project.title,
+          category: project.category,
+          description: project.description,
+          metrics: project.badge,
+          badge: project.badge,
+          imageUrl: project.imageUrl,
+          tech: JSON.stringify(project.tech),
+          liveUrl: project.liveUrl || "#",
+          featured: project.featured,
+          sortOrder: project.sortOrder,
+        })),
       });
     }
 
@@ -454,8 +530,17 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
           name: "Daniel Brooks",
           email: "daniel@brooksdigital.au",
           budget: "$2,500 - $4,000",
+          service: "Full-Stack Web Applications",
           message:
             "Looking for a custom Next.js + PostgreSQL build for our agency site with interactive case studies.",
+          fieldsJson: JSON.stringify({
+            name: "Daniel Brooks",
+            email: "daniel@brooksdigital.au",
+            service: "Full-Stack Web Applications",
+            budget: "$2,500 - $4,000",
+            message:
+              "Looking for a custom Next.js + PostgreSQL build for our agency site with interactive case studies.",
+          }),
           read: false,
         },
       });

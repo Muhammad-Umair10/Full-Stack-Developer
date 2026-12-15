@@ -62,6 +62,8 @@ export async function getHomeContent(): Promise<HomeContent> {
           faviconUrl: siteRow.faviconUrl ?? "",
           mainHeading: siteRow.mainHeading,
           primaryHeading: siteRow.primaryHeading,
+          authorName: siteRow.authorName || DEFAULT_SITE_SETTINGS.authorName,
+          authorImageUrl: siteRow.authorImageUrl || "",
         }
       : DEFAULT_SITE_SETTINGS;
 

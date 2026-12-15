@@ -6,16 +6,14 @@ import AboutPageView from "../components/about/AboutPageView";
 import { getAboutPageData } from "../lib/about";
 import { getHomeContent } from "../lib/siteContent";
 import { getServicesData } from "../lib/services";
+import { buildPageMetadata, getPageSeo } from "../lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [{ site }, about] = await Promise.all([
+  const [{ site }, seo] = await Promise.all([
     getHomeContent(),
-    getAboutPageData(),
+    getPageSeo("about"),
   ]);
-  return {
-    title: `About | ${site.mainHeading}`,
-    description: about.summary,
-  };
+  return buildPageMetadata(seo, { siteName: site.mainHeading });
 }
 
 export default async function AboutPage() {

@@ -6,11 +6,25 @@ import {
   type AboutPageData,
 } from "./aboutDefaults";
 import {
+  DEFAULT_CONTACT_CONFIG,
+  mapContactConfigRow,
+  type ContactFormConfigData,
+} from "./contactDefaults";
+import {
   DEFAULT_SERVICES_CONFIG,
   DEFAULT_SERVICE_SLIDES,
   type ServiceSlideData,
   type ServicesSectionConfigData,
 } from "./servicesDefaults";
+import {
+  getAllBlogPostsAdmin,
+  getBlogCategories,
+} from "./blog";
+import type { BlogCategoryData, BlogPostData } from "./blogDefaults";
+import { DEFAULT_BLOG_CATEGORIES, DEFAULT_BLOG_POSTS } from "./blogDefaults";
+import { getAllPageSeo } from "./seo";
+import type { PageSeoData } from "./seoDefaults";
+import { DEFAULT_PAGE_SEO } from "./seoDefaults";
 import { getHomeContent } from "./siteContent";
 
 export interface AdminReviewRow {
@@ -32,9 +46,12 @@ export interface AdminProjectRow {
   category: string;
   description?: string;
   metrics: string;
+  badge: string;
+  imageUrl: string;
   tech: string[];
   liveUrl: string;
   featured: boolean;
+  sortOrder: number;
 }
 
 export interface AdminInquiryRow {
@@ -42,7 +59,9 @@ export interface AdminInquiryRow {
   name: string;
   email: string;
   budget: string;
+  service: string;
   message: string;
+  fields: Record<string, string>;
   read: boolean;
   createdAt: string;
 }
@@ -114,6 +133,10 @@ export async function getAdminWorkspaceData() {
   let servicesConfig: ServicesSectionConfigData = DEFAULT_SERVICES_CONFIG;
   let serviceSlides: ServiceSlideData[] = DEFAULT_SERVICE_SLIDES;
   let aboutPage: AboutPageData = DEFAULT_ABOUT_PAGE;
+  let contactConfig: ContactFormConfigData = DEFAULT_CONTACT_CONFIG;
+  let pageSeo: PageSeoData[] = DEFAULT_PAGE_SEO;
+  let blogPosts: BlogPostData[] = DEFAULT_BLOG_POSTS;
+  let blogCategories: BlogCategoryData[] = DEFAULT_BLOG_CATEGORIES;
   const homeContent = await getHomeContent();
   let dbConnected = false;
   let dbError: string | undefined;
@@ -129,6 +152,10 @@ export async function getAdminWorkspaceData() {
       servicesConfig,
       serviceSlides,
       aboutPage,
+      contactConfig,
+      pageSeo,
+      blogPosts,
+      blogCategories,
       homeContent,
       dbConnected,
       dbError,
@@ -144,9 +171,12 @@ export async function getAdminWorkspaceData() {
       servicesCfg,
       slideRows,
       aboutRow,
+      contactRow,
     ] = await Promise.all([
         prisma.review.findMany({ orderBy: { createdAt: "desc" } }),
-        prisma.project.findMany({ orderBy: { createdAt: "desc" } }),
+        prisma.project.findMany({
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+        }),
         prisma.inquiry.findMany({ orderBy: { createdAt: "desc" } }),
         prisma.adminUser.findMany({
           orderBy: { createdAt: "asc" },
@@ -155,6 +185,7 @@ export async function getAdminWorkspaceData() {
         prisma.servicesSectionConfig.findUnique({ where: { id: "default" } }),
         prisma.serviceSlide.findMany({ orderBy: { sortOrder: "asc" } }),
         prisma.aboutPage.findUnique({ where: { id: "default" } }),
+        prisma.contactFormConfig.findUnique({ where: { id: "default" } }),
       ]);
 
     reviews = reviewRows.map((r) => ({
@@ -176,20 +207,38 @@ export async function getAdminWorkspaceData() {
       category: p.category,
       description: p.description,
       metrics: p.metrics,
+      badge: p.badge || p.metrics || "Client Work",
+      imageUrl: p.imageUrl || "",
       tech: parseStringArray(p.tech),
       liveUrl: p.liveUrl,
       featured: p.featured,
+      sortOrder: p.sortOrder,
     }));
 
-    inquiries = inquiryRows.map((inq) => ({
-      id: inq.id,
-      name: inq.name,
-      email: inq.email,
-      budget: inq.budget ?? "",
-      message: inq.message,
-      read: inq.read,
-      createdAt: inq.createdAt.toISOString().slice(0, 10),
-    }));
+    inquiries = inquiryRows.map((inq) => {
+      let fields: Record<string, string> = {};
+      try {
+        const parsed = JSON.parse(inq.fieldsJson || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          fields = Object.fromEntries(
+            Object.entries(parsed).map(([key, value]) => [key, String(value ?? "")])
+          );
+        }
+      } catch {
+        fields = {};
+      }
+      return {
+        id: inq.id,
+        name: inq.name,
+        email: inq.email,
+        budget: inq.budget ?? "",
+        service: inq.service ?? "",
+        message: inq.message,
+        fields,
+        read: inq.read,
+        createdAt: inq.createdAt.toISOString().slice(0, 10),
+      };
+    });
 
     adminUsers = adminUserRows.map((u) => ({
       id: u.id,
@@ -228,6 +277,17 @@ export async function getAdminWorkspaceData() {
       aboutPage = mapAboutPageRow(aboutRow);
     }
 
+    if (contactRow) {
+      contactConfig = mapContactConfigRow(contactRow);
+    }
+
+    pageSeo = await getAllPageSeo();
+    const [posts, categories] = await Promise.all([
+      getAllBlogPostsAdmin(),
+      getBlogCategories(),
+    ]);
+    blogPosts = posts;
+    blogCategories = categories;
     dbConnected = true;
   } catch (error) {
     console.error("Admin workspace DB load error:", error);
@@ -243,6 +303,10 @@ export async function getAdminWorkspaceData() {
     servicesConfig,
     serviceSlides,
     aboutPage,
+    contactConfig,
+    pageSeo,
+    blogPosts,
+    blogCategories,
     homeContent,
     dbConnected,
     dbError,

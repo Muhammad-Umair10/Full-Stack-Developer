@@ -62,16 +62,94 @@ export async function saveSiteSettingsAction(
       },
     });
 
-    updateTag("site-content");
-    revalidatePath("/");
-    revalidatePath("/admin");
+    try {
+      updateTag("site-content");
+      revalidatePath("/");
+      revalidatePath("/admin");
+    } catch (revalidateError) {
+      console.error("Site settings saved, but revalidation failed:", revalidateError);
+    }
     return { success: true };
   } catch (error) {
     console.error("Failed to save site settings:", error);
+    const detail =
+      error instanceof Error && error.message ? error.message : "";
     return {
       success: false,
-      error:
-        "Could not save site settings. Run `npx prisma db push` if the new tables are missing.",
+      error: detail.includes("Unknown argument")
+        ? "Prisma client is out of date. Stop the Next.js server, run `npx prisma generate`, then `npm run dev`."
+        : detail ||
+          "Could not save site settings. Run `npx prisma db push` if the new tables are missing.",
+    };
+  }
+}
+
+export async function saveAuthorProfileAction(input: {
+  authorName: string;
+  authorImageUrl: string;
+}): Promise<AdminActionResult> {
+  try {
+    await requireAdminSession();
+    const authorName = input.authorName.trim();
+    if (!authorName) {
+      return { success: false, error: "Author name is required." };
+    }
+    const authorImageUrl = input.authorImageUrl.trim();
+
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.siteSettings.findUnique({
+        where: { id: "default" },
+        select: { id: true },
+      });
+
+      if (existing) {
+        await tx.siteSettings.update({
+          where: { id: "default" },
+          data: { authorName, authorImageUrl },
+        });
+      } else {
+        await tx.siteSettings.create({
+          data: {
+            id: "default",
+            mainHeading: authorName,
+            primaryHeading: "Full-Stack Developer",
+            authorName,
+            authorImageUrl,
+          },
+        });
+      }
+
+      await tx.blogPost.updateMany({
+        data: {
+          authorName,
+          authorImageUrl,
+        },
+      });
+    });
+
+    try {
+      updateTag("site-content");
+      updateTag("blog");
+      revalidatePath("/");
+      revalidatePath("/blog");
+      revalidatePath("/admin");
+      revalidatePath("/admin/users");
+      revalidatePath("/admin/blog");
+    } catch (revalidateError) {
+      console.error("Author profile saved, but revalidation failed:", revalidateError);
+    }
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to save author profile:", error);
+    const detail =
+      error instanceof Error && error.message
+        ? error.message
+        : "Could not save author profile.";
+    return {
+      success: false,
+      error: detail.includes("Unknown column") || detail.includes("does not exist")
+        ? "Database is missing author columns. Run `npx prisma db push` from D:\\site, then retry."
+        : detail,
     };
   }
 }

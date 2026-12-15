@@ -186,3 +186,30 @@ body:not(:has(.admin-shell)) h6 {
 .admin-shell *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Dark contact / public form fields — keep autofill & native selects on-theme */
+.contact-field {
+  color-scheme: dark;
+  background-color: rgb(0 0 0 / 40%);
+  color: #fff;
+}
+
+.contact-field option {
+  background-color: #0a0a0a;
+  color: #fff;
+}
+
+.contact-field option:disabled {
+  color: rgb(255 255 255 / 45%);
+}
+
+.contact-field:-webkit-autofill,
+.contact-field:-webkit-autofill:hover,
+.contact-field:-webkit-autofill:focus,
+.contact-field:-webkit-autofill:active {
+  -webkit-text-fill-color: #fff !important;
+  caret-color: #fff;
+  /* Override browser autofill paint without flashing a light background */
+  box-shadow: 0 0 0 1000px #0a0a0a inset !important;
+  transition: background-color 99999s ease-out 0s;
+}

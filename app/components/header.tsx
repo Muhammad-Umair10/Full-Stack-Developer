@@ -7,26 +7,31 @@ import type { SiteSettingsData } from "../lib/siteContentDefaults";
 const navItems = [
   { name: "Work", href: "/#projects" },
   { name: "Services", href: "/services" },
+  { name: "Blog", href: "/blog" },
   { name: "About", href: "/about" },
-  { name: "Contact", href: "/#contact" },
+  { name: "Contact", href: "/contact" },
 ];
 
 export default function Header({ site }: { site: SiteSettingsData }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
+    setHasMounted(true);
     const updateScrolledState = () => setIsScrolled(window.scrollY > 24);
     updateScrolledState();
     window.addEventListener("scroll", updateScrolledState, { passive: true });
     return () => window.removeEventListener("scroll", updateScrolledState);
   }, []);
 
+  const scrolled = hasMounted && isScrolled;
+
   return (
     <header className="fixed inset-x-0 top-2 z-30 mx-auto w-full max-w-[1380px] px-4 sm:px-8 lg:px-12">
       <div
         className={`flex items-center justify-between rounded-full border px-3 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.25)] backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 sm:px-5 sm:py-2.5 ${
-          isScrolled
+          scrolled
             ? "border-white/15 bg-black/80 shadow-[0_8px_32px_rgba(0,0,0,0.35)]"
             : "border-white/10 bg-black/45"
         }`}

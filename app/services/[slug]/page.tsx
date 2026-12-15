@@ -10,6 +10,7 @@ import {
   getServiceBySlug,
   getServicesData,
 } from "../../lib/services";
+import { buildPageMetadata, getPageSeo } from "../../lib/seo";
 
 type ServicePageProps = {
   params: Promise<{ slug: string }>;
@@ -24,19 +25,29 @@ export async function generateMetadata({
   params,
 }: ServicePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const [service, { site }] = await Promise.all([
+  const [service, { site }, seo] = await Promise.all([
     getServiceBySlug(slug),
     getHomeContent(),
+    getPageSeo(`service:${slug}`),
   ]);
 
   if (!service) {
     return { title: `Service | ${site.mainHeading}` };
   }
 
-  return {
-    title: `${service.title} | ${site.mainHeading}`,
-    description: service.pageSummary || service.description,
-  };
+  return buildPageMetadata(
+    {
+      ...seo,
+      metaTitle:
+        seo.metaTitle || `${service.title} | ${site.mainHeading}`.slice(0, 60),
+      metaDescription:
+        seo.metaDescription ||
+        (service.pageSummary || service.description).slice(0, 160),
+      twitterImageUrl:
+        seo.twitterImageUrl || service.imageUrl || "/assets/hero-section.png",
+    },
+    { siteName: site.mainHeading }
+  );
 }
 
 export default async function ServiceDetailPage({ params }: ServicePageProps) {

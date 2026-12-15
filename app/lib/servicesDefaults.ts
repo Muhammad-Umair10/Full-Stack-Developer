@@ -221,7 +221,7 @@ export const DEFAULT_SERVICE_SLIDES: ServiceSlideData[] = [
       },
     ],
     detailCtaLabel: "Discuss this build",
-    detailCtaHref: "/#contact",
+    detailCtaHref: "/contact",
   },
   {
     id: "app-dev",
@@ -327,7 +327,7 @@ export const DEFAULT_SERVICE_SLIDES: ServiceSlideData[] = [
       },
     ],
     detailCtaLabel: "Scope a commerce build",
-    detailCtaHref: "/#contact",
+    detailCtaHref: "/contact",
   },
   {
     id: "systems-dev",
@@ -433,7 +433,7 @@ export const DEFAULT_SERVICE_SLIDES: ServiceSlideData[] = [
       },
     ],
     detailCtaLabel: "Plan a CMS build",
-    detailCtaHref: "/#contact",
+    detailCtaHref: "/contact",
   },
   {
     id: "it-consulting",
@@ -539,7 +539,7 @@ export const DEFAULT_SERVICE_SLIDES: ServiceSlideData[] = [
       },
     ],
     detailCtaLabel: "Start localization",
-    detailCtaHref: "/#contact",
+    detailCtaHref: "/contact",
   },
   {
     id: "seo-optimization",
@@ -645,6 +645,6 @@ export const DEFAULT_SERVICE_SLIDES: ServiceSlideData[] = [
       },
     ],
     detailCtaLabel: "Improve search performance",
-    detailCtaHref: "/#contact",
+    detailCtaHref: "/contact",
   },
 ];

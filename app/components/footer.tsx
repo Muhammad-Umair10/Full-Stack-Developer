@@ -77,6 +77,14 @@ export default function Footer({ site }: { site: SiteSettingsData }) {
                             </li>
                             <li>
                                 <Link
+                                    href="/blog"
+                                    className="transition-colors hover:text-blue-400"
+                                >
+                                    Technical Blog
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
                                     href="/about"
                                     className="transition-colors hover:text-blue-400"
                                 >
@@ -93,10 +101,10 @@ export default function Footer({ site }: { site: SiteSettingsData }) {
                             </li>
                             <li>
                                 <Link
-                                    href="/#contact"
+                                    href="/contact"
                                     className="transition-colors hover:text-blue-400"
                                 >
-                                    Contact Studio
+                                    Contact
                                 </Link>
                             </li>
                         </ul>
