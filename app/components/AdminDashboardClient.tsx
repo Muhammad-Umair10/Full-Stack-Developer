@@ -2,14 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
   Copy,
   Database,
-  ExternalLink,
   Eye,
   EyeOff,
   FolderKanban,
@@ -30,13 +28,23 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-  Terminal,
   Trash2,
   Type,
   Upload,
   UserPlus,
   X,
 } from "lucide-react";
+import AboutSettingsPanel from "./admin/AboutSettingsPanel";
+import HeroSettingsPanel from "./admin/HeroSettingsPanel";
+import SiteSettingsPanel from "./admin/SiteSettingsPanel";
+import TechnologySettingsPanel from "./admin/TechnologySettingsPanel";
+import type { AboutPageData } from "../lib/aboutDefaults";
+import type {
+  HeroSectionData,
+  HeroSlideData,
+  SiteSettingsData,
+  TechnologyIconData,
+} from "../lib/siteContentDefaults";
 import {
   addProjectAction,
   createAdminUserAction,
@@ -55,11 +63,18 @@ import {
   DEFAULT_SERVICES_CONFIG,
   DEFAULT_SERVICE_SLIDES,
   SERVICE_IMAGE_PRESETS,
+  slugifyServiceTitle,
   type ServiceSlideData,
   type ServicesSectionConfigData,
 } from "../lib/servicesDefaults";
+import {
+  formatFaqs,
+  formatNamedPairs,
+  parseFaqs,
+  parseNamedPairs,
+} from "../lib/serviceSerialize";
 import ServicesCarousel from "./Home/ServicesCarousel";
-import { SERVICE_ICON_OPTIONS } from "./Home/serviceIcons";
+import ServiceIconPicker from "./admin/ServiceIconPicker";
 
 export interface AdminReview {
   id: string;
@@ -95,7 +110,20 @@ export interface AdminInquiry {
   createdAt: string;
 }
 
+export type AdminSection =
+  | "dashboard"
+  | "site"
+  | "hero"
+  | "technologies"
+  | "services"
+  | "about"
+  | "reviews"
+  | "projects"
+  | "inquiries"
+  | "account";
+
 interface Props {
+  section: AdminSection;
   currentAdmin: { userId: string; email: string };
   initialReviews: AdminReview[];
   initialProjects: AdminProject[];
@@ -103,6 +131,11 @@ interface Props {
   initialAdminUsers: SerializedAdminUser[];
   initialServicesConfig: ServicesSectionConfigData;
   initialServiceSlides: ServiceSlideData[];
+  initialSiteSettings: SiteSettingsData;
+  initialHero: HeroSectionData;
+  initialHeroSlides: HeroSlideData[];
+  initialTechnologies: TechnologyIconData[];
+  initialAbout: AboutPageData;
   dbConnected: boolean;
   dbError?: string;
   logoutAction: () => Promise<void>;
@@ -112,6 +145,7 @@ const inputCls =
   "w-full rounded-xl bg-[#050508] border border-white/[0.08] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50";
 
 export default function AdminDashboardClient({
+  section,
   currentAdmin,
   initialReviews,
   initialProjects,
@@ -119,13 +153,15 @@ export default function AdminDashboardClient({
   initialAdminUsers,
   initialServicesConfig,
   initialServiceSlides,
+  initialSiteSettings,
+  initialHero,
+  initialHeroSlides,
+  initialTechnologies,
+  initialAbout,
   dbConnected,
   dbError,
   logoutAction,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<
-    "services" | "reviews" | "projects" | "inquiries" | "account"
-  >("services");
   const [reviews, setReviews] = useState<AdminReview[]>(initialReviews);
   const [projects, setProjects] = useState<AdminProject[]>(initialProjects);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>(initialInquiries);
@@ -334,16 +370,72 @@ export default function AdminDashboardClient({
 
   const handleAddServiceSlide = () => {
     const nextNum = serviceSlides.length + 1;
+    const title = `Custom Solution Module 0${nextNum}`;
+    const slug = `custom-solution-${nextNum}`;
     const newSlide: ServiceSlideData = {
       id: `srv-${Date.now()}`,
       sortOrder: serviceSlides.length,
+      slug,
       iconName: "Code2",
+      iconSvg: "",
       tags: ["NEXT.JS", "TYPESCRIPT", "TAILWIND CSS"],
-      title: `Custom Solution Module 0${nextNum}`,
+      title,
       description:
         "Tailored full-stack architecture and responsive interface crafted for long-term scalability and speed.",
-      ctaUrl: "#contact",
+      ctaUrl: `/services/${slug}`,
       imageUrl: SERVICE_IMAGE_PRESETS[nextNum % SERVICE_IMAGE_PRESETS.length].url,
+      pageEyebrow: "Custom service",
+      pageHeading: title,
+      pageSummary:
+        "A scoped engagement shaped around your product goals, audience, and operating constraints.",
+      pageBody:
+        "Describe the problem, the people who use the product, and the outcomes that matter. This page content is fully editable from the admin services panel.",
+      fitLabel: "A good fit",
+      fitBody:
+        "For teams whose next version needs a considered interface and a working system—not a generic template.",
+      highlightsHeading: "A clear story. A considered interface. A working product.",
+      highlightsSubheading:
+        "The brief determines the deliverables. These are the decisions we work through.",
+      highlights: [
+        {
+          title: "Scoped deliverables",
+          description: "Agree what ships first and what waits for a later phase.",
+        },
+        {
+          title: "Interface & systems",
+          description: "Design and engineering treated as one delivery track.",
+        },
+      ],
+      processHeading: "From a clear brief to a considered launch.",
+      processSteps: [
+        {
+          title: "Brief",
+          description: "Clarify audience, constraints, and success criteria.",
+        },
+        {
+          title: "Build",
+          description: "Implement the agreed journeys and review with your team.",
+        },
+      ],
+      outcomes: [
+        "Current site or product context",
+        "Priority journeys and decision-makers",
+        "Launch window and ownership after ship",
+      ],
+      caseStudyEyebrow: "Published work",
+      caseStudyTitle: "",
+      caseStudyBody: "",
+      caseStudyHref: "/#projects",
+      caseStudyImageUrl: SERVICE_IMAGE_PRESETS[nextNum % SERVICE_IMAGE_PRESETS.length].url,
+      faqs: [
+        {
+          question: "How is the work scoped?",
+          answer:
+            "The brief determines the deliverables. We confirm what ships first and what waits for a later phase.",
+        },
+      ],
+      detailCtaLabel: "Discuss this build",
+      detailCtaHref: "/#contact",
     };
     setServiceSlides((prev) => [...prev, newSlide]);
     setSelectedSlideId(newSlide.id);
@@ -397,7 +489,9 @@ export default function AdminDashboardClient({
       if (!res.data.some((s) => s.id === selectedSlideId)) {
         setSelectedSlideId(res.data[0]?.id ?? "");
       }
-      notify("Services section saved to PostgreSQL and updated live on /.");
+      notify(
+        "Services saved. Homepage carousel and /services pages are live."
+      );
     });
   };
 
@@ -517,1464 +611,1495 @@ export default function AdminDashboardClient({
     inquiries.length === 0;
 
   return (
-    <div className="admin-shell min-h-screen bg-[#030305] text-zinc-100 flex flex-col lg:flex-row overflow-x-hidden">
-      {/* Sidebar */}
-      <aside className="w-full lg:w-64 shrink-0 bg-[#07070A] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto">
-        <div>
-          <div className="flex items-center justify-between gap-2.5 font-mono font-bold text-base pb-6 mb-6 border-b border-white/[0.06]">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-5 h-5 text-blue-400" />
-              <span>
-                umair<span className="text-blue-400">.admin</span>
-              </span>
-            </div>
-            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              CMS
+    <div>
+      {!dbConnected && (
+        <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 flex items-start gap-3 text-xs text-amber-200">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-medium text-amber-300">
+              PostgreSQL database is not connected yet
+            </p>
+            <p className="text-amber-200/80">
+              {dbError ||
+                "Set DATABASE_URL in .env and run `npx prisma db push`."}
+            </p>
+          </div>
+        </div>
+      )}
+       {isEmptyDatabase && (
+        <div className="mb-6 rounded-2xl bg-blue-500/10 border border-blue-500/25 p-4 flex flex-wrap items-center justify-between gap-4 text-xs text-blue-200">
+          <div className="flex items-center gap-3">
+            <Database className="w-4 h-4 text-blue-400 shrink-0" />
+            <span>
+              Your PostgreSQL tables are ready and currently empty. Seed starter
+              reviews, projects, services, and a sample inquiry?
             </span>
           </div>
-
-          <nav className="flex lg:flex-col gap-2 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab("services")}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === "services"
-                  ? "bg-white text-black"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-4 h-4" />
-                Services Section
-              </span>
-              <span className="text-xs font-mono opacity-70">
-                {serviceSlides.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("reviews")}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === "reviews"
-                  ? "bg-white text-black"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <MessageSquareQuote className="w-4 h-4" />
-                Reviews
-              </span>
-              {pendingReviewsCount > 0 && (
-                <span
-                  className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                    activeTab === "reviews"
-                      ? "bg-black text-white"
-                      : "bg-amber-500/20 text-amber-300"
-                  }`}
-                >
-                  {pendingReviewsCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("projects")}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === "projects"
-                  ? "bg-white text-black"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <FolderKanban className="w-4 h-4" />
-                Projects
-              </span>
-              <span className="text-xs font-mono opacity-70">
-                {projects.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("inquiries")}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === "inquiries"
-                  ? "bg-white text-black"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4" />
-                Inquiries
-              </span>
-              {unreadInquiriesCount > 0 && (
-                <span
-                  className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                    activeTab === "inquiries"
-                      ? "bg-black text-white"
-                      : "bg-blue-500/20 text-blue-300"
-                  }`}
-                >
-                  {unreadInquiriesCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("account")}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === "account"
-                  ? "bg-white text-black"
-                  : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4" />
-                Admin Accounts
-              </span>
-              <span className="text-xs font-mono opacity-70">
-                {adminUsers.length}
-              </span>
-            </button>
-          </nav>
-        </div>
-
-        <div className="pt-4 lg:pt-6 mt-4 lg:mt-0 border-t border-white/[0.06] space-y-2">
-          <p className="hidden lg:block text-[11px] text-zinc-500 px-2 truncate">
-            {currentAdmin.email}
-          </p>
-          <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-2">
-            <Link
-              href="/leave-review"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white px-2 py-1"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Review Form
-            </Link>
-            <Link
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-xs text-zinc-400 hover:text-white px-2 py-1"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              View Live Portfolio
-            </Link>
-
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="lg:w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Logout
-              </button>
-            </form>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 p-5 sm:p-8 lg:p-10 max-w-6xl w-full mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-6 mb-6 border-b border-white/[0.06]">
-          <p className="text-xs text-zinc-400">
-            Signed in as{" "}
-            <span className="text-zinc-200 font-medium">
-              {currentAdmin.email}
-            </span>
-          </p>
-
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 rounded-full bg-[#09090D] border border-white/[0.1] hover:border-red-500/40 hover:text-red-300 px-4 py-1.5 text-xs font-medium text-zinc-300 transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5 text-red-400" />
-              Logout
-            </button>
-          </form>
-        </div>
-        {!dbConnected && (
-          <div className="mb-6 rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 flex items-start gap-3 text-xs text-amber-200">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-medium text-amber-300">
-                PostgreSQL database is not connected yet
-              </p>
-              <p className="text-amber-200/80">
-                {dbError ||
-                  "Set DATABASE_URL in .env and run `npx prisma db push`."}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {isEmptyDatabase && (
-          <div className="mb-6 rounded-2xl bg-blue-500/10 border border-blue-500/25 p-4 flex flex-wrap items-center justify-between gap-4 text-xs text-blue-200">
-            <div className="flex items-center gap-3">
-              <Database className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>
-                Your PostgreSQL tables are ready and currently empty. Seed starter
-                reviews, projects, services, and a sample inquiry?
-              </span>
-            </div>
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleSeedDatabase}
-              className="inline-flex items-center gap-1.5 rounded-full bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white font-medium px-4 py-1.5 transition-colors"
-            >
-              {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Seed Starter Data
-            </button>
-          </div>
-        )}
-
-        {statusMessage && !actionError && (
-          <div className="mb-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-300 flex items-center justify-between gap-3">
-            <span>{statusMessage}</span>
-            <button
-              type="button"
-              onClick={() => setStatusMessage(null)}
-              className="text-emerald-400 hover:text-emerald-200"
-              aria-label="Dismiss notice"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {actionError && (
-          <div
-            role="alert"
-            className="mb-6 rounded-2xl bg-red-500/10 border border-red-500/25 px-4 py-3 text-xs text-red-300"
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleSeedDatabase}
+            className="inline-flex items-center gap-1.5 rounded-full bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white font-medium px-4 py-1.5 transition-colors"
           >
-            {actionError}
+            {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            Seed Starter Data
+          </button>
+        </div>
+      )}
+       {statusMessage && !actionError && (
+        <div className="mb-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-300 flex items-center justify-between gap-3">
+          <span>{statusMessage}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            className="text-emerald-400 hover:text-emerald-200"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+       {actionError && (
+        <div
+          role="alert"
+          className="mb-6 rounded-2xl bg-red-500/10 border border-red-500/25 px-4 py-3 text-xs text-red-300"
+        >
+          {actionError}
+        </div>
+      )}
+       {section === "dashboard" && (
+      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-6 mb-6 border-b border-white/[0.06]">
+        <p className="text-xs text-zinc-400">
+          Signed in as{" "}
+          <span className="text-zinc-200 font-medium">
+            {currentAdmin.email}
+          </span>
+        </p>
+         <form action={logoutAction}>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-full bg-[#09090D] border border-white/[0.1] hover:border-red-500/40 hover:text-red-300 px-4 py-1.5 text-xs font-medium text-zinc-300 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5 text-red-400" />
+            Logout
+          </button>
+        </form>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+        <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
+          <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
+            <span>Published Reviews</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
-        )}
-
-        {/* Top KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-          <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
-              <span>Published Reviews</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-2xl font-bold text-white">
-              {reviews.filter((r) => r.approved).length}{" "}
-              <span className="text-xs font-normal text-zinc-500">
-                / {reviews.length} total
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
-              <span>Pending Moderation</span>
-              <Clock className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="text-2xl font-bold text-white">
-              {pendingReviewsCount}
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
-            <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
-              <span>Active Portfolio Projects</span>
-              <LayoutDashboard className="w-4 h-4 text-blue-400" />
-            </div>
-            <div className="text-2xl font-bold text-white">
-              {projects.length}
-            </div>
+          <div className="text-2xl font-bold text-white">
+            {reviews.filter((r) => r.approved).length}{" "}
+            <span className="text-xs font-normal text-zinc-500">
+              / {reviews.length} total
+            </span>
           </div>
         </div>
-
-        {/* TAB 0: SERVICES SECTION STUDIO */}
-        {activeTab === "services" && (
-          <section className="space-y-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-semibold text-white">
-                  Services Carousel &amp; Visual Settings
-                </h1>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Control blur, overlay darkness, typography scale, card icons,
-                  images, and slide content for your homepage Services section.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={resetServicesDefaults}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowExportJsonModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  Export JSON
-                </button>
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={handleSaveServicesSection}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-white text-black hover:bg-zinc-200 disabled:opacity-60 transition-colors"
-                >
-                  {isPending ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Save className="w-3.5 h-3.5" />
-                  )}
-                  Save Changes
-                </button>
-              </div>
+         <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
+          <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
+            <span>Pending Moderation</span>
+            <Clock className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="text-2xl font-bold text-white">
+            {pendingReviewsCount}
+          </div>
+        </div>
+         <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5">
+          <div className="flex items-center justify-between text-zinc-400 text-xs mb-2">
+            <span>Active Portfolio Projects</span>
+            <LayoutDashboard className="w-4 h-4 text-blue-400" />
+          </div>
+          <div className="text-2xl font-bold text-white">
+            {projects.length}
+          </div>
+        </div>
+      </div>
+      </div>
+      )}
+       {section === "site" && (
+        <SiteSettingsPanel initialSettings={initialSiteSettings} />
+      )}
+      {section === "hero" && (
+        <HeroSettingsPanel
+          initialHero={initialHero}
+          initialSlides={initialHeroSlides}
+        />
+      )}
+      {section === "technologies" && (
+        <TechnologySettingsPanel initialIcons={initialTechnologies} />
+      )}
+      {section === "about" && (
+        <AboutSettingsPanel initialAbout={initialAbout} />
+      )}
+       {/* TAB 0: SERVICES SECTION STUDIO */}
+      {section === "services" && (
+        <section className="space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold text-white">
+                Services Carousel &amp; Visual Settings
+              </h1>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Control blur, overlay darkness, typography scale, card icons,
+                images, and slide content for your homepage Services section.
+              </p>
             </div>
-
-            {/* Reused Live ServicesCarousel Preview */}
-            <div className="rounded-3xl bg-[#040407] border border-white/[0.1] p-4 sm:p-6 overflow-hidden">
-              <div
-                className={`flex flex-wrap items-center justify-between gap-3 ${
-                  showPreview ? "pb-4 mb-4 border-b border-white/[0.07]" : ""
-                }`}
+             <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={resetServicesDefaults}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
               >
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="text-xs font-mono text-zinc-300">
-                    Live Preview (click any card to edit it)
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {showPreview && (
-                    <button
-                      type="button"
-                      onClick={() => setSimulateHoverAll((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                        simulateHoverAll
-                          ? "bg-blue-500 text-white border-blue-400"
-                          : "bg-[#0B0B10] text-zinc-300 border-white/[0.1] hover:border-white/25"
-                      }`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      {simulateHoverAll
-                        ? "Hover State: ON"
-                        : "Simulate Hover State"}
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#0B0B10] text-zinc-300 border border-white/[0.1] hover:border-white/25 transition-colors cursor-pointer"
-                  >
-                    {showPreview ? (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" />
-                        Hide Preview
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-3.5 h-3.5" />
-                        Show Preview
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {showPreview && (
-                <ServicesCarousel
-                  config={servicesConfig}
-                  slides={serviceSlides}
-                  previewMode
-                  selectedSlideId={activeSlide?.id ?? null}
-                  forceHoverAll={simulateHoverAll}
-                  onSelectSlide={(id) => {
-                    setSelectedSlideId(id);
-                    setServicesSubPanel("content");
-                  }}
-                />
-              )}
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportJsonModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#09090D] border border-white/[0.08] text-zinc-300 hover:text-white"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Export JSON
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleSaveServicesSection}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-white text-black hover:bg-zinc-200 disabled:opacity-60 transition-colors"
+              >
+                {isPending ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                Save Changes
+              </button>
             </div>
-
-            {/* Controls Workbench */}
-            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-[#07070A] border-b border-white/[0.07]">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setServicesSubPanel("visual")}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
-                      servicesSubPanel === "visual"
-                        ? "bg-white text-black"
-                        : "text-zinc-400 hover:text-white bg-white/[0.03]"
-                    }`}
-                  >
-                    <Palette className="w-3.5 h-3.5" />
-                    Blur, Overlay &amp; Typography
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setServicesSubPanel("content")}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
-                      servicesSubPanel === "content"
-                        ? "bg-white text-black"
-                        : "text-zinc-400 hover:text-white bg-white/[0.03]"
-                    }`}
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    Card Content, Icons &amp; Images
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {serviceSlides.map((s, i) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSelectedSlideId(s.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors ${
-                        s.id === activeSlide?.id
-                          ? "bg-blue-500 text-white"
-                          : "bg-[#0D0D14] text-zinc-400 border border-white/[0.08] hover:text-white"
-                      }`}
-                    >
-                      0{i + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={handleAddServiceSlide}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25"
-                  >
-                    <Plus className="w-3 h-3" />
-                    Add Slide
-                  </button>
-                </div>
+          </div>
+           {/* Reused Live ServicesCarousel Preview */}
+          <div className="rounded-3xl bg-[#040407] border border-white/[0.1] p-4 sm:p-6 overflow-hidden">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 ${
+                showPreview ? "pb-4 mb-4 border-b border-white/[0.07]" : ""
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span className="text-xs font-mono text-zinc-300">
+                  Live Preview (click any card to edit it)
+                </span>
               </div>
-
-              {servicesSubPanel === "visual" && (
-                <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
-                      <Sparkles className="w-4 h-4 text-blue-400" />
-                      <span>Blur &amp; Overlay System</span>
-                    </div>
-
-                    {[
-                      {
-                        label: "Default Image Blur",
-                        key: "defaultImageBlur" as const,
-                        min: 0,
-                        max: 24,
-                        unit: "px",
-                      },
-                      {
-                        label: "Hover Backdrop Blur",
-                        key: "hoverImageBlur" as const,
-                        min: 0,
-                        max: 32,
-                        unit: "px",
-                      },
-                      {
-                        label: "Default Dark Overlay",
-                        key: "defaultOverlayOpacity" as const,
-                        min: 5,
-                        max: 90,
-                        unit: "%",
-                      },
-                      {
-                        label: "Hover Dark Overlay",
-                        key: "hoverOverlayOpacity" as const,
-                        min: 10,
-                        max: 96,
-                        unit: "%",
-                      },
-                      {
-                        label: "Badge Glass Blur",
-                        key: "badgeBlur" as const,
-                        min: 0,
-                        max: 24,
-                        unit: "px",
-                      },
-                    ].map(({ label, key, min, max, unit }) => (
-                      <div key={key}>
-                        <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-zinc-400">{label}</span>
-                          <span className="font-mono text-blue-400">
-                            {servicesConfig[key]}
-                            {unit}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={min}
-                          max={max}
-                          value={servicesConfig[key]}
-                          onChange={(e) =>
-                            setServicesConfig({
-                              ...servicesConfig,
-                              [key]: Number(e.target.value),
-                            })
-                          }
-                          className="w-full accent-blue-500"
-                        />
-                      </div>
-                    ))}
+               <div className="flex items-center gap-2">
+                {showPreview && (
+                  <button
+                    type="button"
+                    onClick={() => setSimulateHoverAll((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                      simulateHoverAll
+                        ? "bg-blue-500 text-white border-blue-400"
+                        : "bg-[#0B0B10] text-zinc-300 border-white/[0.1] hover:border-white/25"
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {simulateHoverAll
+                      ? "Hover State: ON"
+                      : "Simulate Hover State"}
+                  </button>
+                )}
+                 <button
+                  type="button"
+                  onClick={() => setShowPreview((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[#0B0B10] text-zinc-300 border border-white/[0.1] hover:border-white/25 transition-colors cursor-pointer"
+                >
+                  {showPreview ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      Hide Preview
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      Show Preview
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+             {showPreview && (
+              <ServicesCarousel
+                config={servicesConfig}
+                slides={serviceSlides}
+                previewMode
+                selectedSlideId={activeSlide?.id ?? null}
+                forceHoverAll={simulateHoverAll}
+                onSelectSlide={(id) => {
+                  setSelectedSlideId(id);
+                  setServicesSubPanel("content");
+                }}
+              />
+            )}
+          </div>
+           {/* Controls Workbench */}
+          <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-[#07070A] border-b border-white/[0.07]">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setServicesSubPanel("visual")}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
+                    servicesSubPanel === "visual"
+                      ? "bg-white text-black"
+                      : "text-zinc-400 hover:text-white bg-white/[0.03]"
+                  }`}
+                >
+                  <Palette className="w-3.5 h-3.5" />
+                  Blur, Overlay &amp; Typography
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setServicesSubPanel("content")}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-colors ${
+                    servicesSubPanel === "content"
+                      ? "bg-white text-black"
+                      : "text-zinc-400 hover:text-white bg-white/[0.03]"
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Card Content, Icons &amp; Images
+                </button>
+              </div>
+               <div className="flex items-center gap-1.5 overflow-x-auto">
+                {serviceSlides.map((s, i) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedSlideId(s.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors ${
+                      s.id === activeSlide?.id
+                        ? "bg-blue-500 text-white"
+                        : "bg-[#0D0D14] text-zinc-400 border border-white/[0.08] hover:text-white"
+                    }`}
+                  >
+                    0{i + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleAddServiceSlide}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25"
+                >
+                  <Plus className="w-3 h-3" />
+                  Add Slide
+                </button>
+              </div>
+            </div>
+             {servicesSubPanel === "visual" && (
+              <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                    <Sparkles className="w-4 h-4 text-blue-400" />
+                    <span>Blur &amp; Overlay System</span>
                   </div>
-
-                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
-                      <Type className="w-4 h-4 text-emerald-400" />
-                      <span>Typography &amp; Sizing</span>
-                    </div>
-
-                    {[
-                      {
-                        label: "Section Heading Size",
-                        key: "headingSize" as const,
-                        min: 24,
-                        max: 52,
-                      },
-                      {
-                        label: "Section Subheading Size",
-                        key: "subheadingSize" as const,
-                        min: 13,
-                        max: 22,
-                      },
-                      {
-                        label: "Card Title Size",
-                        key: "titleFontSize" as const,
-                        min: 20,
-                        max: 38,
-                      },
-                      {
-                        label: "Tech Tag Size",
-                        key: "tagFontSize" as const,
-                        min: 9,
-                        max: 15,
-                      },
-                      {
-                        label: "Description Size",
-                        key: "descriptionFontSize" as const,
-                        min: 12,
-                        max: 18,
-                      },
-                    ].map(({ label, key, min, max }) => (
-                      <div key={key}>
-                        <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-zinc-400">{label}</span>
-                          <span className="font-mono text-emerald-400">
-                            {servicesConfig[key]}px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={min}
-                          max={max}
-                          value={servicesConfig[key]}
-                          onChange={(e) =>
-                            setServicesConfig({
-                              ...servicesConfig,
-                              [key]: Number(e.target.value),
-                            })
-                          }
-                          className="w-full accent-emerald-500"
-                        />
+                   {[
+                    {
+                      label: "Default Image Blur",
+                      key: "defaultImageBlur" as const,
+                      min: 0,
+                      max: 24,
+                      unit: "px",
+                    },
+                    {
+                      label: "Hover Backdrop Blur",
+                      key: "hoverImageBlur" as const,
+                      min: 0,
+                      max: 32,
+                      unit: "px",
+                    },
+                    {
+                      label: "Default Dark Overlay",
+                      key: "defaultOverlayOpacity" as const,
+                      min: 5,
+                      max: 90,
+                      unit: "%",
+                    },
+                    {
+                      label: "Hover Dark Overlay",
+                      key: "hoverOverlayOpacity" as const,
+                      min: 10,
+                      max: 96,
+                      unit: "%",
+                    },
+                    {
+                      label: "Badge Glass Blur",
+                      key: "badgeBlur" as const,
+                      min: 0,
+                      max: 24,
+                      unit: "px",
+                    },
+                  ].map(({ label, key, min, max, unit }) => (
+                    <div key={key}>
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="text-zinc-400">{label}</span>
+                        <span className="font-mono text-blue-400">
+                          {servicesConfig[key]}
+                          {unit}
+                        </span>
                       </div>
-                    ))}
-
-                    <label className="flex items-center justify-between pt-1 cursor-pointer">
-                      <span className="text-xs text-zinc-300">
-                        Wide Tag Letter Spacing
-                      </span>
                       <input
-                        type="checkbox"
-                        checked={servicesConfig.wideTagTracking}
+                        type="range"
+                        min={min}
+                        max={max}
+                        value={servicesConfig[key]}
                         onChange={(e) =>
                           setServicesConfig({
                             ...servicesConfig,
-                            wideTagTracking: e.target.checked,
+                            [key]: Number(e.target.value),
                           })
                         }
-                        className="rounded accent-emerald-500 w-4 h-4"
+                        className="w-full accent-blue-500"
+                      />
+                    </div>
+                  ))}
+                </div>
+                 <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                    <Type className="w-4 h-4 text-emerald-400" />
+                    <span>Typography &amp; Sizing</span>
+                  </div>
+                   {[
+                    {
+                      label: "Section Heading Size",
+                      key: "headingSize" as const,
+                      min: 24,
+                      max: 52,
+                    },
+                    {
+                      label: "Section Subheading Size",
+                      key: "subheadingSize" as const,
+                      min: 13,
+                      max: 22,
+                    },
+                    {
+                      label: "Card Title Size",
+                      key: "titleFontSize" as const,
+                      min: 20,
+                      max: 38,
+                    },
+                    {
+                      label: "Tech Tag Size",
+                      key: "tagFontSize" as const,
+                      min: 9,
+                      max: 15,
+                    },
+                    {
+                      label: "Description Size",
+                      key: "descriptionFontSize" as const,
+                      min: 12,
+                      max: 18,
+                    },
+                  ].map(({ label, key, min, max }) => (
+                    <div key={key}>
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="text-zinc-400">{label}</span>
+                        <span className="font-mono text-emerald-400">
+                          {servicesConfig[key]}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        value={servicesConfig[key]}
+                        onChange={(e) =>
+                          setServicesConfig({
+                            ...servicesConfig,
+                            [key]: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-emerald-500"
+                      />
+                    </div>
+                  ))}
+                   <label className="flex items-center justify-between pt-1 cursor-pointer">
+                    <span className="text-xs text-zinc-300">
+                      Wide Tag Letter Spacing
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={servicesConfig.wideTagTracking}
+                      onChange={(e) =>
+                        setServicesConfig({
+                          ...servicesConfig,
+                          wideTagTracking: e.target.checked,
+                        })
+                      }
+                      className="rounded accent-emerald-500 w-4 h-4"
+                    />
+                  </label>
+                </div>
+                 <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
+                    <Layers className="w-4 h-4 text-purple-400" />
+                    <span>Section Copy &amp; Dimensions</span>
+                  </div>
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Section Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={servicesConfig.heading}
+                      onChange={(e) =>
+                        setServicesConfig({
+                          ...servicesConfig,
+                          heading: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                    />
+                  </div>
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Section Subheading
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={servicesConfig.subheading}
+                      onChange={(e) =>
+                        setServicesConfig({
+                          ...servicesConfig,
+                          subheading: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50 resize-none"
+                    />
+                  </div>
+                   {[
+                    {
+                      label: "Card Corner Radius",
+                      key: "cardRadius" as const,
+                      min: 8,
+                      max: 36,
+                    },
+                    {
+                      label: "Card Height",
+                      key: "cardHeight" as const,
+                      min: 280,
+                      max: 480,
+                    },
+                    {
+                      label: "Icon Badge Size",
+                      key: "badgeSize" as const,
+                      min: 36,
+                      max: 56,
+                    },
+                  ].map(({ label, key, min, max }) => (
+                    <div key={key}>
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="text-zinc-400">{label}</span>
+                        <span className="font-mono text-zinc-300">
+                          {servicesConfig[key]}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        value={servicesConfig[key]}
+                        onChange={(e) =>
+                          setServicesConfig({
+                            ...servicesConfig,
+                            [key]: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-purple-500"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+             {servicesSubPanel === "content" && activeSlide && (
+              <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+                    <span className="text-xs font-mono px-2.5 py-1 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/25">
+                      Editing Slide 0
+                      {serviceSlides.findIndex(
+                        (s) => s.id === activeSlide.id
+                      ) + 1}
+                    </span>
+                     <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => moveServiceSlide(-1)}
+                        className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
+                      >
+                        Move Left
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveServiceSlide(1)}
+                        className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
+                      >
+                        Move Right
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteServiceSlide(activeSlide.id)}
+                        className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
+                        aria-label="Delete slide"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Card Title
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.title}
+                        onChange={(e) => {
+                          const title = e.target.value;
+                          const patch: Partial<ServiceSlideData> = { title };
+                          if (
+                            !activeSlide.slug ||
+                            activeSlide.slug ===
+                              slugifyServiceTitle(activeSlide.title)
+                          ) {
+                            const nextSlug = slugifyServiceTitle(title);
+                            patch.slug = nextSlug;
+                            patch.ctaUrl = `/services/${nextSlug}`;
+                          }
+                          updateSelectedSlide(patch);
+                        }}
+                        className={inputCls}
+                      />
+                    </div>
+                     <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        URL Slug
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.slug}
+                        onChange={(e) => {
+                          const slug = slugifyServiceTitle(e.target.value);
+                          updateSelectedSlide({
+                            slug,
+                            ctaUrl: `/services/${slug}`,
+                          });
+                        }}
+                        className={`${inputCls} font-mono text-xs`}
+                      />
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        Live page: /services/{activeSlide.slug || "…"}
+                      </p>
+                    </div>
+                  </div>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Card CTA URL
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.ctaUrl}
+                        onChange={(e) =>
+                          updateSelectedSlide({ ctaUrl: e.target.value })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Page Eyebrow
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.pageEyebrow}
+                        onChange={(e) =>
+                          updateSelectedSlide({ pageEyebrow: e.target.value })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Tech Stack Pills (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={activeSlide.tags.join(", ")}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          tags: e.target.value
+                            .split(",")
+                            .map((t) => t.trim().toUpperCase())
+                            .filter(Boolean),
+                        })
+                      }
+                      className={`${inputCls} font-mono text-xs`}
+                    />
+                  </div>
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Hover State Description
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={activeSlide.description}
+                      onChange={(e) =>
+                        updateSelectedSlide({ description: e.target.value })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Service Page Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={activeSlide.pageHeading}
+                      onChange={(e) =>
+                        updateSelectedSlide({ pageHeading: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Service Page Summary
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={activeSlide.pageSummary}
+                      onChange={(e) =>
+                        updateSelectedSlide({ pageSummary: e.target.value })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Service Page Overview
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={activeSlide.pageBody}
+                      onChange={(e) =>
+                        updateSelectedSlide({ pageBody: e.target.value })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      A Good Fit
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={activeSlide.fitBody ?? ""}
+                      onChange={(e) =>
+                        updateSelectedSlide({ fitBody: e.target.value })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Scope Section Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={activeSlide.highlightsHeading ?? ""}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          highlightsHeading: e.target.value,
+                        })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Highlights (one per line: Title — Description)
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={formatNamedPairs(activeSlide.highlights)}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          highlights: parseNamedPairs(e.target.value),
+                        })
+                      }
+                      className={`${inputCls} resize-none font-mono text-xs`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Process Steps (one per line: Title — Description)
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={formatNamedPairs(activeSlide.processSteps)}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          processSteps: parseNamedPairs(e.target.value),
+                        })
+                      }
+                      className={`${inputCls} resize-none font-mono text-xs`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      What To Bring (one item per line)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={activeSlide.outcomes.join("\n")}
+                      onChange={(e) =>
+                        updateSelectedSlide({
+                          outcomes: e.target.value
+                            .split("\n")
+                            .map((line) => line.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Case Study Title
+                    </label>
+                    <input
+                      type="text"
+                      value={activeSlide.caseStudyTitle ?? ""}
+                      onChange={(e) =>
+                        updateSelectedSlide({ caseStudyTitle: e.target.value })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      Case Study Body
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={activeSlide.caseStudyBody ?? ""}
+                      onChange={(e) =>
+                        updateSelectedSlide({ caseStudyBody: e.target.value })
+                      }
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Case Study URL
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.caseStudyHref ?? "/#projects"}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            caseStudyHref: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Case Study Image URL
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.caseStudyImageUrl ?? ""}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            caseStudyImageUrl: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1.5">
+                      FAQs (one per line: Question — Answer)
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={formatFaqs(activeSlide.faqs ?? [])}
+                      onChange={(e) =>
+                        updateSelectedSlide({ faqs: parseFaqs(e.target.value) })
+                      }
+                      className={`${inputCls} resize-none font-mono text-xs`}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Detail Page CTA Label
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.detailCtaLabel}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            detailCtaLabel: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1.5">
+                        Detail Page CTA URL
+                      </label>
+                      <input
+                        type="text"
+                        value={activeSlide.detailCtaHref}
+                        onChange={(e) =>
+                          updateSelectedSlide({
+                            detailCtaHref: e.target.value,
+                          })
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <ServiceIconPicker
+                    iconName={activeSlide.iconName}
+                    iconSvg={activeSlide.iconSvg ?? ""}
+                    onChange={(next) => updateSelectedSlide(next)}
+                  />
+                </div>
+                 <div className="lg:col-span-5 rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
+                    <span className="text-xs font-semibold text-white flex items-center gap-2">
+                      <ImageIcon className="w-4 h-4 text-blue-400" />
+                      Card Background Image
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs text-zinc-200 cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleServiceImageUpload}
+                        className="hidden"
                       />
                     </label>
                   </div>
-
-                  <div className="rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-white pb-2 border-b border-white/[0.06]">
-                      <Layers className="w-4 h-4 text-purple-400" />
-                      <span>Section Copy &amp; Dimensions</span>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1">
-                        Section Heading
-                      </label>
-                      <input
-                        type="text"
-                        value={servicesConfig.heading}
-                        onChange={(e) =>
-                          setServicesConfig({
-                            ...servicesConfig,
-                            heading: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1">
-                        Section Subheading
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={servicesConfig.subheading}
-                        onChange={(e) =>
-                          setServicesConfig({
-                            ...servicesConfig,
-                            subheading: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50 resize-none"
-                      />
-                    </div>
-
-                    {[
-                      {
-                        label: "Card Corner Radius",
-                        key: "cardRadius" as const,
-                        min: 8,
-                        max: 36,
-                      },
-                      {
-                        label: "Card Height",
-                        key: "cardHeight" as const,
-                        min: 280,
-                        max: 480,
-                      },
-                      {
-                        label: "Icon Badge Size",
-                        key: "badgeSize" as const,
-                        min: 36,
-                        max: 56,
-                      },
-                    ].map(({ label, key, min, max }) => (
-                      <div key={key}>
-                        <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-zinc-400">{label}</span>
-                          <span className="font-mono text-zinc-300">
-                            {servicesConfig[key]}px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={min}
-                          max={max}
-                          value={servicesConfig[key]}
-                          onChange={(e) =>
-                            setServicesConfig({
-                              ...servicesConfig,
-                              [key]: Number(e.target.value),
-                            })
-                          }
-                          className="w-full accent-purple-500"
-                        />
-                      </div>
-                    ))}
+                   <div className="relative h-36 rounded-xl overflow-hidden border border-white/[0.1]">
+                    <Image
+                      src={activeSlide.imageUrl}
+                      alt="Current card background"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 1024px) 100vw, 420px"
+                      className="object-cover"
+                    />
                   </div>
-                </div>
-              )}
-
-              {servicesSubPanel === "content" && activeSlide && (
-                <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-7 space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
-                      <span className="text-xs font-mono px-2.5 py-1 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/25">
-                        Editing Slide 0
-                        {serviceSlides.findIndex(
-                          (s) => s.id === activeSlide.id
-                        ) + 1}
-                      </span>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => moveServiceSlide(-1)}
-                          className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
-                        >
-                          Move Left
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveServiceSlide(1)}
-                          className="px-2.5 py-1 rounded-lg bg-[#050508] border border-white/[0.08] text-xs text-zinc-400 hover:text-white"
-                        >
-                          Move Right
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteServiceSlide(activeSlide.id)}
-                          className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
-                          aria-label="Delete slide"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1.5">
-                          Card Title
-                        </label>
-                        <input
-                          type="text"
-                          value={activeSlide.title}
-                          onChange={(e) =>
-                            updateSelectedSlide({ title: e.target.value })
-                          }
-                          className={inputCls}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1.5">
-                          CTA Destination URL
-                        </label>
-                        <input
-                          type="text"
-                          value={activeSlide.ctaUrl}
-                          onChange={(e) =>
-                            updateSelectedSlide({ ctaUrl: e.target.value })
-                          }
-                          className={inputCls}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1.5">
-                        Tech Stack Pills (comma-separated)
-                      </label>
-                      <input
-                        type="text"
-                        value={activeSlide.tags.join(", ")}
-                        onChange={(e) =>
-                          updateSelectedSlide({
-                            tags: e.target.value
-                              .split(",")
-                              .map((t) => t.trim().toUpperCase())
-                              .filter(Boolean),
-                          })
-                        }
-                        className={`${inputCls} font-mono text-xs`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1.5">
-                        Hover State Description
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={activeSlide.description}
-                        onChange={(e) =>
-                          updateSelectedSlide({ description: e.target.value })
-                        }
-                        className={`${inputCls} resize-none`}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-2">
-                        Top-Left Badge Icon
-                      </label>
-                      <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                        {Object.entries(SERVICE_ICON_OPTIONS).map(
-                          ([key, { label, Icon }]) => (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() =>
-                                updateSelectedSlide({ iconName: key })
-                              }
-                              className={`flex flex-col items-center justify-center gap-1 p-2 rounded-xl border text-[10px] transition-colors ${
-                                activeSlide.iconName === key
-                                  ? "bg-blue-500/15 border-blue-400 text-white"
-                                  : "bg-[#050508] border-white/[0.07] text-zinc-400 hover:text-white"
-                              }`}
-                            >
-                              <Icon className="w-4 h-4" />
-                              <span className="truncate w-full text-center">
-                                {label}
-                              </span>
-                            </button>
-                          )
-                        )}
-                      </div>
-                    </div>
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      Image URL or Path (e.g. /assets/website.jfif)
+                    </label>
+                    <input
+                      type="text"
+                      value={activeSlide.imageUrl}
+                      onChange={(e) =>
+                        updateSelectedSlide({ imageUrl: e.target.value })
+                      }
+                      className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                    />
                   </div>
-
-                  <div className="lg:col-span-5 rounded-2xl bg-[#050508] border border-white/[0.07] p-5 space-y-4">
-                    <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
-                      <span className="text-xs font-semibold text-white flex items-center gap-2">
-                        <ImageIcon className="w-4 h-4 text-blue-400" />
-                        Card Background Image
-                      </span>
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs text-zinc-200 cursor-pointer">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Upload</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleServiceImageUpload}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-
-                    <div className="relative h-36 rounded-xl overflow-hidden border border-white/[0.1]">
-                      <Image
-                        src={activeSlide.imageUrl}
-                        alt="Current card background"
-                        fill
-                        unoptimized
-                        sizes="(max-width: 1024px) 100vw, 420px"
-                        className="object-cover"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1">
-                        Image URL or Path (e.g. /assets/website.jfif)
-                      </label>
-                      <input
-                        type="text"
-                        value={activeSlide.imageUrl}
-                        onChange={(e) =>
-                          updateSelectedSlide({ imageUrl: e.target.value })
-                        }
-                        className="w-full rounded-xl bg-[#09090D] border border-white/[0.08] px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500/50"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-2">
-                        Quick Theme Presets
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {SERVICE_IMAGE_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() =>
-                              updateSelectedSlide({ imageUrl: preset.url })
-                            }
-                            className={`relative h-16 rounded-xl overflow-hidden border text-left ${
-                              activeSlide.imageUrl === preset.url
-                                ? "border-blue-400 ring-2 ring-blue-500/20"
-                                : "border-white/[0.08] opacity-80 hover:opacity-100"
-                            }`}
-                          >
-                            <Image
-                              src={preset.url}
-                              alt={preset.label}
-                              fill
-                              unoptimized
-                              sizes="200px"
-                              className="object-cover"
-                            />
-                            <div className="absolute inset-0 bg-black/55 p-2 flex items-end">
-                              <span className="text-[10px] font-medium text-white leading-tight">
-                                {preset.label}
-                              </span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* TAB 1: REVIEWS MODERATION */}
-        {activeTab === "reviews" && (
-          <section>
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-              <div>
-                <h1 className="text-2xl font-semibold text-white">
-                  Client Reviews
-                </h1>
-                <p className="text-xs text-zinc-400">
-                  Approve incoming submissions before they appear on your live
-                  site.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={reviewSearch}
-                    onChange={(e) => setReviewSearch(e.target.value)}
-                    placeholder="Filter client or company..."
-                    className="rounded-xl bg-[#09090D] border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50 w-48"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1.5 bg-[#09090D] border border-white/[0.08] p-1 rounded-xl">
-                  {(["all", "pending", "approved"] as const).map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      onClick={() => setReviewFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
-                        reviewFilter === status
-                          ? "bg-white text-black"
-                          : "text-zinc-400 hover:text-white"
-                      }`}
-                    >
-                      {status}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {filteredReviews.length === 0 ? (
-              <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-                No reviews match this filter.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {filteredReviews.map((review) => (
-                  <div
-                    key={review.id}
-                    className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex flex-col md:flex-row md:items-center justify-between gap-6"
-                  >
-                    <div className="space-y-2 max-w-2xl">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span
-                          className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
-                            review.approved
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                              : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                   <div>
+                    <label className="block text-xs text-zinc-400 mb-2">
+                      Quick Theme Presets
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {SERVICE_IMAGE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            updateSelectedSlide({ imageUrl: preset.url })
+                          }
+                          className={`relative h-16 rounded-xl overflow-hidden border text-left ${
+                            activeSlide.imageUrl === preset.url
+                              ? "border-blue-400 ring-2 ring-blue-500/20"
+                              : "border-white/[0.08] opacity-80 hover:opacity-100"
                           }`}
                         >
-                          {review.approved ? "Live on Site" : "Pending Approval"}
-                        </span>
-
-                        <span className="text-xs text-zinc-400 bg-white/[0.04] px-2.5 py-0.5 rounded-full">
-                          {review.projectType}
-                        </span>
-
-                        <div className="flex items-center gap-0.5 text-amber-400">
-                          {[...Array(review.rating)].map((_, i) => (
-                            <Star
-                              key={i}
-                              className="w-3.5 h-3.5 fill-amber-400"
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      <p className="text-sm text-zinc-200 leading-relaxed">
-                        &ldquo;{review.quote}&rdquo;
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
-                        <span className="text-zinc-300 font-medium">
-                          {review.clientName}
-                        </span>
-                        <span>•</span>
-                        <span>
-                          {review.role}, {review.company}
-                        </span>
-                        {review.metricBadge && (
-                          <>
-                            <span>•</span>
-                            <span className="font-mono text-blue-400">
-                              {review.metricBadge}
+                          <Image
+                            src={preset.url}
+                            alt={preset.label}
+                            fill
+                            unoptimized
+                            sizes="200px"
+                            className="object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/55 p-2 flex items-end">
+                            <span className="text-[10px] font-medium text-white leading-tight">
+                              {preset.label}
                             </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => toggleApproveReview(review.id)}
-                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium transition-colors disabled:opacity-60 ${
-                          review.approved
-                            ? "bg-zinc-900 text-zinc-300 border border-white/[0.08] hover:border-white/25"
-                            : "bg-emerald-500 text-black hover:bg-emerald-400"
-                        }`}
-                      >
-                        {review.approved ? (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" />
-                            Hide
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-3.5 h-3.5" />
-                            Approve
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => deleteReview(review.id)}
-                        aria-label="Delete review"
-                        className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+       {/* TAB 1: REVIEWS MODERATION */}
+      {section === "reviews" && (
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-white">
+                Client Reviews
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Approve incoming submissions before they appear on your live
+                site.
+              </p>
+            </div>
+             <div className="flex flex-wrap items-center gap-3">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={reviewSearch}
+                  onChange={(e) => setReviewSearch(e.target.value)}
+                  placeholder="Filter client or company..."
+                  className="rounded-xl bg-[#09090D] border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-blue-500/50 w-48"
+                />
+              </div>
+               <div className="flex items-center gap-1.5 bg-[#09090D] border border-white/[0.08] p-1 rounded-xl">
+                {(["all", "pending", "approved"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setReviewFilter(status)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
+                      reviewFilter === status
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {status}
+                  </button>
                 ))}
               </div>
-            )}
-          </section>
-        )}
-
-        {/* TAB 2: PROJECTS MANAGER */}
-        {activeTab === "projects" && (
-          <section>
-            <div className="flex items-center justify-between gap-4 mb-6">
-              <div>
-                <h1 className="text-2xl font-semibold text-white">
-                  Projects Showcase
-                </h1>
-                <p className="text-xs text-zinc-400">
-                  Manage featured case studies and live links.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAddProject(!showAddProject)}
-                className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-medium px-4 py-2.5 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                Add Project
-              </button>
             </div>
-
-            {showAddProject && (
-              <form
-                onSubmit={handleAddProject}
-                className="mb-6 rounded-2xl bg-[#09090D] border border-blue-500/30 p-6 grid grid-cols-1 sm:grid-cols-2 gap-4"
-              >
-                <input
-                  type="text"
-                  required
-                  placeholder="Project Title (e.g. MiOps ERP)"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  className={inputCls}
-                />
-                <input
-                  type="text"
-                  placeholder="Category (e.g. Enterprise / ERP)"
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  className={inputCls}
-                />
-                <input
-                  type="text"
-                  placeholder="Key Metric (e.g. 99/100 Lighthouse)"
-                  value={newMetrics}
-                  onChange={(e) => setNewMetrics(e.target.value)}
-                  className={inputCls}
-                />
-                <input
-                  type="text"
-                  placeholder="Tech Stack (comma separated: Next.js, Prisma)"
-                  value={newTech}
-                  onChange={(e) => setNewTech(e.target.value)}
-                  className={inputCls}
-                />
-                <textarea
-                  rows={2}
-                  placeholder="Short description"
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  className={`${inputCls} sm:col-span-2 resize-none`}
-                />
-                <input
-                  type="url"
-                  placeholder="Live URL (https://...)"
-                  value={newUrl}
-                  onChange={(e) => setNewUrl(e.target.value)}
-                  className={`${inputCls} sm:col-span-2`}
-                />
-                <div className="sm:col-span-2 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddProject(false)}
-                    className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPending}
-                    className="px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white text-xs font-medium"
-                  >
-                    Save Project
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {projects.length === 0 ? (
-              <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-                No projects saved yet. Click &ldquo;Add Project&rdquo; to create
-                one.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {projects.map((proj) => (
-                  <div
-                    key={proj.id}
-                    className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex items-start justify-between gap-4"
-                  >
-                    <div>
-                      <span className="text-[11px] font-mono text-blue-400">
-                        {proj.category}
+          </div>
+           {filteredReviews.length === 0 ? (
+            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
+              No reviews match this filter.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredReviews.map((review) => (
+                <div
+                  key={review.id}
+                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex flex-col md:flex-row md:items-center justify-between gap-6"
+                >
+                  <div className="space-y-2 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
+                          review.approved
+                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                        }`}
+                      >
+                        {review.approved ? "Live on Site" : "Pending Approval"}
                       </span>
-                      <h3 className="text-base font-semibold text-white mt-0.5">
-                        {proj.title}
-                      </h3>
-                      {proj.description && (
-                        <p className="text-xs text-zinc-400 mt-1">
-                          {proj.description}
-                        </p>
-                      )}
-                      <p className="text-xs text-zinc-500 mt-1 mb-3">
-                        {proj.metrics}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {proj.tech.map((t) => (
-                          <span
-                            key={t}
-                            className="text-[11px] bg-white/[0.04] border border-white/[0.06] text-zinc-300 px-2 py-0.5 rounded"
-                          >
-                            {t}
-                          </span>
+                       <span className="text-xs text-zinc-400 bg-white/[0.04] px-2.5 py-0.5 rounded-full">
+                        {review.projectType}
+                      </span>
+                       <div className="flex items-center gap-0.5 text-amber-400">
+                        {[...Array(review.rating)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className="w-3.5 h-3.5 fill-amber-400"
+                          />
                         ))}
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={() => deleteProject(proj.id)}
-                      aria-label="Delete project"
-                      className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* TAB 3: CONTACT INQUIRIES */}
-        {activeTab === "inquiries" && (
-          <section className="space-y-4">
-            <div className="mb-6">
-              <h1 className="text-2xl font-semibold text-white">
-                Client Inquiries
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Messages submitted through your portfolio contact CTA.
-              </p>
-            </div>
-
-            {inquiries.length === 0 ? (
-              <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-                No inquiries yet.
-              </div>
-            ) : (
-              inquiries.map((inq) => (
-                <div
-                  key={inq.id}
-                  className={`rounded-2xl bg-[#09090D] border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    inq.read ? "border-white/[0.06]" : "border-blue-500/30"
-                  }`}
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {!inq.read && (
-                        <span className="w-2 h-2 rounded-full bg-blue-400" />
-                      )}
-                      <h3 className="text-sm font-semibold text-white">
-                        {inq.name}
-                      </h3>
-                      <span className="text-xs text-zinc-500">
-                        ({inq.email})
+                     <p className="text-sm text-zinc-200 leading-relaxed">
+                      &ldquo;{review.quote}&rdquo;
+                    </p>
+                     <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+                      <span className="text-zinc-300 font-medium">
+                        {review.clientName}
                       </span>
-                      {inq.budget && (
-                        <span className="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
-                          {inq.budget}
-                        </span>
+                      <span>•</span>
+                      <span>
+                        {review.role}, {review.company}
+                      </span>
+                      {review.metricBadge && (
+                        <>
+                          <span>•</span>
+                          <span className="font-mono text-blue-400">
+                            {review.metricBadge}
+                          </span>
+                        </>
                       )}
                     </div>
-                    <p className="text-sm text-zinc-300">{inq.message}</p>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
+                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => toggleInquiryRead(inq.id)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-60"
+                      onClick={() => toggleApproveReview(review.id)}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium transition-colors disabled:opacity-60 ${
+                        review.approved
+                          ? "bg-zinc-900 text-zinc-300 border border-white/[0.08] hover:border-white/25"
+                          : "bg-emerald-500 text-black hover:bg-emerald-400"
+                      }`}
                     >
-                      {inq.read ? "Mark Unread" : "Mark Read"}
+                      {review.approved ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5" />
+                          Hide
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5" />
+                          Approve
+                        </>
+                      )}
                     </button>
-                    <button
+                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => deleteInquiry(inq.id)}
-                      aria-label="Delete inquiry"
-                      className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
+                      onClick={() => deleteReview(review.id)}
+                      aria-label="Delete review"
+                      className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                </div>
-              ))
-            )}
-          </section>
-        )}
-
-        {/* TAB 4: ADMIN ACCOUNTS (EMAIL + HASHED PASSWORD) */}
-        {activeTab === "account" && (
-          <section className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-semibold text-white">
-                Admin Accounts
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Manage admin login accounts stored in PostgreSQL (`AdminUser`
-                with scrypt-hashed passwords).
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleCreateAdminUser}
-              className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-6 space-y-4"
-            >
-              <div className="flex items-center gap-2 text-sm font-semibold text-white pb-2 border-b border-white/[0.06]">
-                <UserPlus className="w-4 h-4 text-blue-400" />
-                <span>Add Admin Login</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <input
-                  type="email"
-                  required
-                  placeholder="Email (e.g. admin@domain.com)"
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  className={inputCls}
-                />
-                <input
-                  type="text"
-                  placeholder="Name (optional)"
-                  value={newAdminName}
-                  onChange={(e) => setNewAdminName(e.target.value)}
-                  className={inputCls}
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  placeholder="Password (min 6 chars)"
-                  value={newAdminPassword}
-                  onChange={(e) => setNewAdminPassword(e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 disabled:opacity-60 text-xs font-medium px-5 py-2.5"
-                >
-                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Create Admin Account
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-3">
-              {adminUsers.map((user) => (
-                <div
-                  key={user.id}
-                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-white">
-                          {user.email}
-                        </span>
-                        {user.id === currentAdmin.userId && (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            Current Session
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-zinc-500 mt-0.5">
-                        {user.name || "Admin"} • Created {user.createdAt}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPasswordEditUserId((prev) =>
-                            prev === user.id ? null : user.id
-                          );
-                          setReplacementPassword("");
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white"
-                      >
-                        <KeyRound className="w-3.5 h-3.5" />
-                        Change Password
-                      </button>
-
-                      {user.id !== currentAdmin.userId &&
-                        adminUsers.length > 1 && (
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => handleDeleteAdminUser(user.id)}
-                            aria-label="Delete admin user"
-                            className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                    </div>
-                  </div>
-
-                  {passwordEditUserId === user.id && (
-                    <form
-                      onSubmit={handleUpdatePassword}
-                      className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-3"
-                    >
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        placeholder="New password (min 6 chars)"
-                        value={replacementPassword}
-                        onChange={(e) => setReplacementPassword(e.target.value)}
-                        className={`${inputCls} max-w-xs`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={isPending}
-                        className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-medium"
-                      >
-                        Save Password
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPasswordEditUserId(null)}
-                        className="px-3 py-2 text-xs text-zinc-400 hover:text-white"
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  )}
                 </div>
               ))}
             </div>
-          </section>
-        )}
-      </main>
+          )}
+        </section>
+      )}
+       {/* TAB 2: PROJECTS MANAGER */}
+      {section === "projects" && (
+        <section>
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div>
+              <h1 className="text-2xl font-semibold text-white">
+                Projects Showcase
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Manage featured case studies and live links.
+              </p>
+            </div>
+             <button
+              type="button"
+              onClick={() => setShowAddProject(!showAddProject)}
+              className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 text-xs font-medium px-4 py-2.5 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Add Project
+            </button>
+          </div>
+           {showAddProject && (
+            <form
+              onSubmit={handleAddProject}
+              className="mb-6 rounded-2xl bg-[#09090D] border border-blue-500/30 p-6 grid grid-cols-1 sm:grid-cols-2 gap-4"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Project Title (e.g. MiOps ERP)"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="text"
+                placeholder="Category (e.g. Enterprise / ERP)"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="text"
+                placeholder="Key Metric (e.g. 99/100 Lighthouse)"
+                value={newMetrics}
+                onChange={(e) => setNewMetrics(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="text"
+                placeholder="Tech Stack (comma separated: Next.js, Prisma)"
+                value={newTech}
+                onChange={(e) => setNewTech(e.target.value)}
+                className={inputCls}
+              />
+              <textarea
+                rows={2}
+                placeholder="Short description"
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                className={`${inputCls} sm:col-span-2 resize-none`}
+              />
+              <input
+                type="url"
+                placeholder="Live URL (https://...)"
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                className={`${inputCls} sm:col-span-2`}
+              />
+              <div className="sm:col-span-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddProject(false)}
+                  className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white text-xs font-medium"
+                >
+                  Save Project
+                </button>
+              </div>
+            </form>
+          )}
+           {projects.length === 0 ? (
+            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
+              No projects saved yet. Click &ldquo;Add Project&rdquo; to create
+              one.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {projects.map((proj) => (
+                <div
+                  key={proj.id}
+                  className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 flex items-start justify-between gap-4"
+                >
+                  <div>
+                    <span className="text-[11px] font-mono text-blue-400">
+                      {proj.category}
+                    </span>
+                    <h3 className="text-base font-semibold text-white mt-0.5">
+                      {proj.title}
+                    </h3>
+                    {proj.description && (
+                      <p className="text-xs text-zinc-400 mt-1">
+                        {proj.description}
+                      </p>
+                    )}
+                    <p className="text-xs text-zinc-500 mt-1 mb-3">
+                      {proj.metrics}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {proj.tech.map((t) => (
+                        <span
+                          key={t}
+                          className="text-[11px] bg-white/[0.04] border border-white/[0.06] text-zinc-300 px-2 py-0.5 rounded"
+                        >
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                   <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => deleteProject(proj.id)}
+                    aria-label="Delete project"
+                    className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+       {/* TAB 3: CONTACT INQUIRIES */}
+      {section === "inquiries" && (
+        <section className="space-y-4">
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold text-white">
+              Client Inquiries
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Messages submitted through your portfolio contact CTA.
+            </p>
+          </div>
+           {inquiries.length === 0 ? (
+            <div className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-8 text-center text-xs text-zinc-500">
+              No inquiries yet.
+            </div>
+          ) : (
+            inquiries.map((inq) => (
+              <div
+                key={inq.id}
+                className={`rounded-2xl bg-[#09090D] border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  inq.read ? "border-white/[0.06]" : "border-blue-500/30"
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {!inq.read && (
+                      <span className="w-2 h-2 rounded-full bg-blue-400" />
+                    )}
+                    <h3 className="text-sm font-semibold text-white">
+                      {inq.name}
+                    </h3>
+                    <span className="text-xs text-zinc-500">
+                      ({inq.email})
+                    </span>
+                    {inq.budget && (
+                      <span className="text-[11px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                        {inq.budget}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-zinc-300">{inq.message}</p>
+                </div>
+                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => toggleInquiryRead(inq.id)}
+                    className="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white disabled:opacity-60"
+                  >
+                    {inq.read ? "Mark Unread" : "Mark Read"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => deleteInquiry(inq.id)}
+                    aria-label="Delete inquiry"
+                    className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 disabled:opacity-60"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+       {/* TAB 4: ADMIN ACCOUNTS (EMAIL + HASHED PASSWORD) */}
+      {section === "account" && (
+        <section className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-semibold text-white">
+              Admin Accounts
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Manage admin login accounts stored in PostgreSQL (`AdminUser`
+              with scrypt-hashed passwords).
+            </p>
+          </div>
+           <form
+            onSubmit={handleCreateAdminUser}
+            className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-6 space-y-4"
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-white pb-2 border-b border-white/[0.06]">
+              <UserPlus className="w-4 h-4 text-blue-400" />
+              <span>Add Admin Login</span>
+            </div>
+             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <input
+                type="email"
+                required
+                placeholder="Email (e.g. admin@domain.com)"
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="text"
+                placeholder="Name (optional)"
+                value={newAdminName}
+                onChange={(e) => setNewAdminName(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min 6 chars)"
+                value={newAdminPassword}
+                onChange={(e) => setNewAdminPassword(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+             <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 disabled:opacity-60 text-xs font-medium px-5 py-2.5"
+              >
+                {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Create Admin Account
+              </button>
+            </div>
+          </form>
+           <div className="space-y-3">
+            {adminUsers.map((user) => (
+              <div
+                key={user.id}
+                className="rounded-2xl bg-[#09090D] border border-white/[0.08] p-5 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-white">
+                        {user.email}
+                      </span>
+                      {user.id === currentAdmin.userId && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          Current Session
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      {user.name || "Admin"} • Created {user.createdAt}
+                    </p>
+                  </div>
+                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasswordEditUserId((prev) =>
+                          prev === user.id ? null : user.id
+                        );
+                        setReplacementPassword("");
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      Change Password
+                    </button>
+                     {user.id !== currentAdmin.userId &&
+                      adminUsers.length > 1 && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleDeleteAdminUser(user.id)}
+                          aria-label="Delete admin user"
+                          className="p-2 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                  </div>
+                </div>
+                 {passwordEditUserId === user.id && (
+                  <form
+                    onSubmit={handleUpdatePassword}
+                    className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-3"
+                  >
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="New password (min 6 chars)"
+                      value={replacementPassword}
+                      onChange={(e) => setReplacementPassword(e.target.value)}
+                      className={`${inputCls} max-w-xs`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-medium"
+                    >
+                      Save Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPasswordEditUserId(null)}
+                      className="px-3 py-2 text-xs text-zinc-400 hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Export Services JSON Modal */}
       {showExportJsonModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="relative w-full max-w-2xl rounded-2xl bg-[#09090D] border border-white/[0.12] p-6 sm:p-8 shadow-2xl">
+      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="relative w-full max-w-2xl rounded-2xl bg-[#09090D] border border-white/[0.12] p-6 sm:p-8 shadow-2xl">
+          <button
+            type="button"
+            onClick={() => setShowExportJsonModal(false)}
+            aria-label="Close export modal"
+            className="absolute top-5 right-5 p-2 rounded-full bg-white/[0.04] text-zinc-400 hover:text-white"
+          >
+            <X className="w-4 h-4" />
+          </button>
+           <h3 className="text-lg font-semibold text-white mb-1">
+            Services Section Configuration Payload
+          </h3>
+          <p className="text-xs text-zinc-400 mb-4">
+            JSON snapshot of your current visual settings and slides.
+          </p>
+           <pre className="max-h-80 overflow-auto rounded-xl bg-[#040407] border border-white/[0.08] p-4 text-[11px] font-mono text-blue-300 leading-relaxed mb-5">
+            {JSON.stringify(
+              { sectionSettings: servicesConfig, slides: serviceSlides },
+              null,
+              2
+            )}
+          </pre>
+           <div className="flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setShowExportJsonModal(false)}
-              aria-label="Close export modal"
-              className="absolute top-5 right-5 p-2 rounded-full bg-white/[0.04] text-zinc-400 hover:text-white"
+              className="px-4 py-2 rounded-full text-xs text-zinc-400 hover:text-white"
             >
-              <X className="w-4 h-4" />
+              Close
             </button>
-
-            <h3 className="text-lg font-semibold text-white mb-1">
-              Services Section Configuration Payload
-            </h3>
-            <p className="text-xs text-zinc-400 mb-4">
-              JSON snapshot of your current visual settings and slides.
-            </p>
-
-            <pre className="max-h-80 overflow-auto rounded-xl bg-[#040407] border border-white/[0.08] p-4 text-[11px] font-mono text-blue-300 leading-relaxed mb-5">
-              {JSON.stringify(
-                { sectionSettings: servicesConfig, slides: serviceSlides },
-                null,
-                2
-              )}
-            </pre>
-
-            <div className="flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowExportJsonModal(false)}
-                className="px-4 py-2 rounded-full text-xs text-zinc-400 hover:text-white"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleCopyServicesJson();
-                  setShowExportJsonModal(false);
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 font-medium text-xs px-5 py-2.5"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                Copy JSON
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                handleCopyServicesJson();
+                setShowExportJsonModal(false);
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-white text-black hover:bg-zinc-200 font-medium text-xs px-5 py-2.5"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              Copy JSON
+            </button>
           </div>
         </div>
+      </div>
       )}
     </div>
   );

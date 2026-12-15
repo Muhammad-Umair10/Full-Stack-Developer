@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import Image from "next/image";
@@ -123,6 +123,37 @@ const projectsData: Project[] = [
 export default function ProjectsSection() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const checkScroll = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    setCanScrollLeft(container.scrollLeft > 5);
+    setCanScrollRight(
+      container.scrollLeft + container.clientWidth < container.scrollWidth - 5
+    );
+  }, []);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    checkScroll();
+    container.addEventListener("scroll", checkScroll, { passive: true });
+    window.addEventListener("resize", checkScroll);
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(checkScroll)
+        : null;
+    ro?.observe(container);
+
+    return () => {
+      container.removeEventListener("scroll", checkScroll);
+      window.removeEventListener("resize", checkScroll);
+      ro?.disconnect();
+    };
+  }, [checkScroll]);
 
   const scrollCarousel = (direction: "left" | "right") => {
     const container = scrollContainerRef.current;
@@ -141,6 +172,9 @@ export default function ProjectsSection() {
       });
     }
   };
+
+  const navButtonClass =
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border shadow-xs size-8 rounded-full h-9 w-9 border-border bg-card disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-card";
 
   return (
     <section id="projects" className="mx-auto w-full max-w-[1900px]  px-4 overflow-x-hidden my-12 scroll-mt-20 sm:px-6 sm:my-16 lg:px-8 lg:my-20">
@@ -307,7 +341,8 @@ export default function ProjectsSection() {
               <button
                 type="button"
                 onClick={() => scrollCarousel("left")}
-                className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border shadow-xs hover:bg-accent hover:text-accent-foreground size-8 rounded-full h-9 w-9 border-border bg-card"
+                disabled={!canScrollLeft}
+                className={`${navButtonClass} hover:bg-accent hover:text-accent-foreground`}
                 aria-label="Previous Slide"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -315,7 +350,8 @@ export default function ProjectsSection() {
               <button
                 type="button"
                 onClick={() => scrollCarousel("right")}
-                className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border shadow-xs hover:bg-accent hover:text-accent-foreground size-8 rounded-full h-9 w-9 border-border bg-card"
+                disabled={!canScrollRight}
+                className={`${navButtonClass} hover:bg-accent hover:text-accent-foreground`}
                 aria-label="Next Slide"
               >
                 <ArrowRight className="h-4 w-4" />
@@ -328,7 +364,8 @@ export default function ProjectsSection() {
             <button
               type="button"
               onClick={() => scrollCarousel("left")}
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 absolute size-8 rounded-full top-1/2 -translate-y-1/2 -left-4 lg:-left-6 border-border/80 bg-background/90 hover:bg-card shadow-md backdrop-blur-sm z-10"
+              disabled={!canScrollLeft}
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 absolute size-8 rounded-full top-1/2 -translate-y-1/2 -left-4 lg:-left-6 border-border/80 bg-background/90 hover:bg-card shadow-md backdrop-blur-sm z-10 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-background/90"
               aria-label="Previous Slide"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -336,7 +373,8 @@ export default function ProjectsSection() {
             <button
               type="button"
               onClick={() => scrollCarousel("right")}
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 absolute size-8 rounded-full top-1/2 -translate-y-1/2 -right-4 lg:-right-6 border-border/80 bg-background/90 hover:bg-card shadow-md backdrop-blur-sm z-10"
+              disabled={!canScrollRight}
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-all cursor-pointer border hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 absolute size-8 rounded-full top-1/2 -translate-y-1/2 -right-4 lg:-right-6 border-border/80 bg-background/90 hover:bg-card shadow-md backdrop-blur-sm z-10 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-background/90"
               aria-label="Next Slide"
             >
               <ArrowRight className="h-4 w-4" />

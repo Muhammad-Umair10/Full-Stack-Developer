@@ -6,18 +6,7 @@ import {
   type ServiceSlideData,
   type ServicesSectionConfigData,
 } from "./servicesDefaults";
-
-function parseTags(raw: string): string[] {
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return raw
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-}
+import { mapServiceSlideRow } from "./serviceSerialize";
 
 /**
  * Loads the Services section settings and slides from PostgreSQL,
@@ -67,16 +56,7 @@ export async function getServicesData(): Promise<{
 
     const slides: ServiceSlideData[] =
       slideRows.length > 0
-        ? slideRows.map((row) => ({
-            id: row.id,
-            sortOrder: row.sortOrder,
-            iconName: row.iconName,
-            tags: parseTags(row.tags),
-            title: row.title,
-            description: row.description,
-            ctaUrl: row.ctaUrl,
-            imageUrl: row.imageUrl,
-          }))
+        ? slideRows.map((row) => mapServiceSlideRow(row))
         : DEFAULT_SERVICE_SLIDES;
 
     return { config, slides };
@@ -90,4 +70,21 @@ export async function getServicesData(): Promise<{
       slides: DEFAULT_SERVICE_SLIDES,
     };
   }
+}
+
+export async function getServiceBySlug(
+  slug: string
+): Promise<ServiceSlideData | null> {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const { slides } = await getServicesData();
+  return (
+    slides.find((slide) => slide.slug.toLowerCase() === normalized) ?? null
+  );
+}
+
+export async function getAllServiceSlugs(): Promise<string[]> {
+  const { slides } = await getServicesData();
+  return slides.map((slide) => slide.slug).filter(Boolean);
 }

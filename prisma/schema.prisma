@@ -76,14 +76,120 @@ model ServicesSectionConfig {
 }
 
 model ServiceSlide {
-  id          String   @id @default(cuid())
-  sortOrder   Int      @default(0)
-  iconName    String   @default("MonitorSmartphone")
-  tags        String // JSON string array
-  title       String
-  description String   @db.Text
-  ctaUrl      String   @default("#projects")
-  imageUrl    String   @db.Text
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(cuid())
+  sortOrder      Int      @default(0)
+  slug           String   @default("")
+  iconName       String   @default("MonitorSmartphone")
+  iconSvg        String   @default("") @db.Text
+  tags           String // JSON string array
+  title          String
+  description    String   @db.Text
+  ctaUrl         String   @default("#projects")
+  imageUrl       String   @db.Text
+  pageEyebrow    String   @default("")
+  pageHeading    String   @default("")
+  pageSummary    String   @default("") @db.Text
+  pageBody             String   @default("") @db.Text
+  fitLabel             String   @default("A good fit")
+  fitBody              String   @default("") @db.Text
+  highlightsHeading    String   @default("")
+  highlightsSubheading String   @default("") @db.Text
+  highlights           String   @default("[]") @db.Text // JSON {title,description}[]
+  processHeading       String   @default("")
+  processSteps         String   @default("[]") @db.Text // JSON {title,description}[]
+  outcomes             String   @default("[]") @db.Text // JSON string[]
+  caseStudyEyebrow     String   @default("Published work")
+  caseStudyTitle       String   @default("")
+  caseStudyBody        String   @default("") @db.Text
+  caseStudyHref        String   @default("/#projects")
+  caseStudyImageUrl    String   @default("") @db.Text
+  faqs                 String   @default("[]") @db.Text // JSON {question,answer}[]
+  detailCtaLabel       String   @default("Discuss this build")
+  detailCtaHref        String   @default("/#contact")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model SiteSettings {
+  id             String   @id @default("default")
+  logoMode       String   @default("text")
+  logoImageUrl   String   @default("") @db.Text
+  faviconUrl     String   @default("") @db.Text
+  mainHeading    String   @default("Muhammad Umair")
+  primaryHeading String   @default("Full-Stack Developer")
+  updatedAt      DateTime @updatedAt
+}
+
+model HeroSectionConfig {
+  id                   String   @id @default("default")
+  mode                 String   @default("single")
+  eyebrow              String
+  heading              String
+  shortDescription     String   @db.Text
+  description          String   @db.Text
+  primaryButtonLabel   String
+  primaryButtonHref    String
+  secondaryButtonLabel String
+  secondaryButtonHref  String
+  desktopImageUrl      String   @db.Text
+  mobileImageUrl       String   @db.Text
+  updatedAt            DateTime @updatedAt
+}
+
+model HeroSlide {
+  id                   String @id @default(cuid())
+  sortOrder            Int    @default(0)
+  eyebrow              String
+  heading              String
+  shortDescription     String @db.Text
+  description          String @db.Text
+  primaryButtonLabel   String
+  primaryButtonHref    String
+  secondaryButtonLabel String
+  secondaryButtonHref  String
+  desktopImageUrl      String @db.Text
+  mobileImageUrl       String @db.Text
+}
+
+model TechnologyIcon {
+  id        String @id @default(cuid())
+  sortOrder Int    @default(0)
+  name      String
+  source    String
+  slug      String @default("")
+  svgMarkup String @default("") @db.Text
+}
+
+model AboutPage {
+  id                 String   @id @default("default")
+  eyebrow            String   @default("About")
+  heading            String   @db.Text
+  summary            String   @db.Text
+  body               String   @db.Text
+  primaryCtaLabel    String   @default("Start a conversation")
+  primaryCtaHref     String   @default("/#contact")
+  secondaryCtaLabel  String   @default("Explore services")
+  secondaryCtaHref   String   @default("/services")
+  valuesEyebrow      String   @default("Principles")
+  valuesHeading      String
+  valuesSubheading   String   @db.Text
+  valuesJson         String   @db.Text
+  workEyebrow        String   @default("What I do")
+  workHeading        String
+  workSubheading     String   @db.Text
+  spaceEyebrow       String   @default("Background")
+  spaceHeading       String
+  spaceSubheading    String   @db.Text
+  spaceBody          String   @db.Text
+  spaceImageUrl      String   @db.Text
+  profileFactsJson   String   @db.Text
+  approachEyebrow    String   @default("How I work")
+  approachHeading    String
+  approachSubheading String   @db.Text
+  approachItemsJson  String   @db.Text
+  ctaHeading         String
+  ctaBody            String   @db.Text
+  ctaLabel           String   @default("Talk about your project")
+  ctaHref            String   @default("/#contact")
+  updatedAt          DateTime @updatedAt
 }

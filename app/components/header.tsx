@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
+import type { SiteSettingsData } from "../lib/siteContentDefaults";
 
 const navItems = [
-  { name: "Work", href: "#projects" },
-  { name: "Services", href: "#services" },
-  { name: "About", href: "#about" },
-  { name: "Contact", href: "#contact" },
+  { name: "Work", href: "/#projects" },
+  { name: "Services", href: "/services" },
+  { name: "About", href: "/about" },
+  { name: "Contact", href: "/#contact" },
 ];
 
-export default function Header() {
+export default function Header({ site }: { site: SiteSettingsData }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -30,13 +31,24 @@ export default function Header() {
             : "border-white/10 bg-black/45"
         }`}
       >
-        <a href="#top" aria-label="Muhammad Umair home" className="min-w-0">
-          <span className="block truncate text-sm font-bold tracking-[-0.04em] text-white sm:text-base">
-            Muhammad Umair
-          </span>
-          <span className="hidden text-[9px] font-semibold uppercase tracking-[0.16em] text-white/55 sm:block">
-            Full-Stack Developer
-          </span>
+        <a href="/" aria-label={`${site.mainHeading} home`} className="min-w-0">
+          {site.logoMode === "image" && site.logoImageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={site.logoImageUrl}
+              alt={site.mainHeading}
+              className="h-8 w-auto max-w-[140px] object-contain"
+            />
+          ) : (
+            <>
+              <span className="block truncate text-sm font-bold tracking-[-0.04em] text-white sm:text-base">
+                {site.mainHeading}
+              </span>
+              <span className="hidden text-[9px] font-semibold uppercase tracking-[0.16em] text-white/55 sm:block">
+                {site.primaryHeading}
+              </span>
+            </>
+          )}
         </a>
 
         <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">

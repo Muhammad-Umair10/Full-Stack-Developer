@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { Mail, ArrowUp, Code2, Terminal } from "lucide-react";
 import Image from "next/image";
+import type { SiteSettingsData } from "../lib/siteContentDefaults";
 
-export default function Footer() {
+export default function Footer({ site }: { site: SiteSettingsData }) {
     const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -22,9 +23,18 @@ export default function Footer() {
                             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30">
                                 <Code2 className="h-5 w-5" />
                             </div>
-                            <span className="font-display text-xl font-bold text-white tracking-tight">
-                                Muhammad Umair
-                            </span>
+                            {site.logoMode === "image" && site.logoImageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                    src={site.logoImageUrl}
+                                    alt={site.mainHeading}
+                                    className="h-9 w-auto max-w-[160px] object-contain"
+                                />
+                            ) : (
+                                <span className="font-display text-xl font-bold text-white tracking-tight">
+                                    {site.mainHeading}
+                                </span>
+                            )}
                         </div>
 
                         <p className="max-w-sm text-sm leading-relaxed text-slate-400">
@@ -51,7 +61,7 @@ export default function Footer() {
                         <ul className="mt-4 space-y-2.5 text-sm">
                             <li>
                                 <Link
-                                    href="#services"
+                                    href="/services"
                                     className="transition-colors hover:text-blue-400"
                                 >
                                     Services
@@ -59,7 +69,7 @@ export default function Footer() {
                             </li>
                             <li>
                                 <Link
-                                    href="#projects"
+                                    href="/#projects"
                                     className="transition-colors hover:text-blue-400"
                                 >
                                     Project Showcase
@@ -67,10 +77,10 @@ export default function Footer() {
                             </li>
                             <li>
                                 <Link
-                                    href="#about"
+                                    href="/about"
                                     className="transition-colors hover:text-blue-400"
                                 >
-                                    About & Stack
+                                    About
                                 </Link>
                             </li>
                             <li>
@@ -83,7 +93,7 @@ export default function Footer() {
                             </li>
                             <li>
                                 <Link
-                                    href="#contact"
+                                    href="/#contact"
                                     className="transition-colors hover:text-blue-400"
                                 >
                                     Contact Studio
@@ -98,11 +108,31 @@ export default function Footer() {
                             Capabilities
                         </h3>
                         <ul className="mt-4 space-y-2.5 text-sm">
-                            <li className="text-slate-400">Next.js & React Apps</li>
-                            <li className="text-slate-400">Laravel & Filament PHP</li>
-                            <li className="text-slate-400">Headless Lunar E-Commerce</li>
-                            <li className="text-slate-400">LTR ↔ RTL Localization</li>
-                            <li className="text-slate-400">On-Page SEO & Content</li>
+                            <li>
+                                <Link href="/services/full-stack-web-applications" className="transition-colors hover:text-blue-400">
+                                    Next.js & React Apps
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/services/cms-wordpress-solutions" className="transition-colors hover:text-blue-400">
+                                    CMS & WordPress
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/services/headless-ecommerce-admin" className="transition-colors hover:text-blue-400">
+                                    Headless Lunar E-Commerce
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/services/rtl-theme-localization" className="transition-colors hover:text-blue-400">
+                                    LTR ↔ RTL Localization
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/services/seo-optimization" className="transition-colors hover:text-blue-400">
+                                    On-Page SEO & Content
+                                </Link>
+                            </li>
                         </ul>
                     </div>
 

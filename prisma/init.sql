@@ -89,3 +89,59 @@ CREATE TABLE IF NOT EXISTS "ServiceSlide" (
   "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "ServiceSlide_pkey" PRIMARY KEY ("id")
 );
+
+CREATE TABLE IF NOT EXISTS "SiteSettings" (
+  "id" TEXT NOT NULL DEFAULT 'default',
+  "logoMode" TEXT NOT NULL DEFAULT 'text',
+  "logoImageUrl" TEXT NOT NULL DEFAULT '',
+  "faviconUrl" TEXT NOT NULL DEFAULT '',
+  "mainHeading" TEXT NOT NULL DEFAULT 'Muhammad Umair',
+  "primaryHeading" TEXT NOT NULL DEFAULT 'Full-Stack Developer',
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "SiteSettings_pkey" PRIMARY KEY ("id")
+);
+
+ALTER TABLE "SiteSettings" ADD COLUMN IF NOT EXISTS "faviconUrl" TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS "HeroSectionConfig" (
+  "id" TEXT NOT NULL DEFAULT 'default',
+  "mode" TEXT NOT NULL DEFAULT 'single',
+  "eyebrow" TEXT NOT NULL,
+  "heading" TEXT NOT NULL,
+  "shortDescription" TEXT NOT NULL,
+  "description" TEXT NOT NULL,
+  "primaryButtonLabel" TEXT NOT NULL,
+  "primaryButtonHref" TEXT NOT NULL,
+  "secondaryButtonLabel" TEXT NOT NULL,
+  "secondaryButtonHref" TEXT NOT NULL,
+  "desktopImageUrl" TEXT NOT NULL,
+  "mobileImageUrl" TEXT NOT NULL,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "HeroSectionConfig_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "HeroSlide" (
+  "id" TEXT NOT NULL,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "eyebrow" TEXT NOT NULL,
+  "heading" TEXT NOT NULL,
+  "shortDescription" TEXT NOT NULL,
+  "description" TEXT NOT NULL,
+  "primaryButtonLabel" TEXT NOT NULL,
+  "primaryButtonHref" TEXT NOT NULL,
+  "secondaryButtonLabel" TEXT NOT NULL,
+  "secondaryButtonHref" TEXT NOT NULL,
+  "desktopImageUrl" TEXT NOT NULL,
+  "mobileImageUrl" TEXT NOT NULL,
+  CONSTRAINT "HeroSlide_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "TechnologyIcon" (
+  "id" TEXT NOT NULL,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "name" TEXT NOT NULL,
+  "source" TEXT NOT NULL,
+  "slug" TEXT NOT NULL DEFAULT '',
+  "svgMarkup" TEXT NOT NULL DEFAULT '',
+  CONSTRAINT "TechnologyIcon_pkey" PRIMARY KEY ("id")
+);

@@ -18,12 +18,13 @@ function signPayload(encodedPayload: string, secret: string): string {
  */
 export function createSessionToken(
   user: { userId: string; email: string },
-  secret: string
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
 ): string {
   const payload: AdminSessionPayload = {
     userId: user.userId,
     email: user.email,
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    exp: nowSeconds + SESSION_TTL_SECONDS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url"
@@ -37,7 +38,8 @@ export function createSessionToken(
  */
 export function verifySessionToken(
   token: string | undefined,
-  secret: string | undefined
+  secret: string | undefined,
+  nowSeconds = Math.floor(Date.now() / 1000)
 ): AdminSessionPayload | null {
   if (!token || !secret) {
     return null;
@@ -79,7 +81,7 @@ export function verifySessionToken(
       return null;
     }
 
-    if (parsed.exp < Math.floor(Date.now() / 1000)) {
+    if (parsed.exp < nowSeconds) {
       return null;
     }
 

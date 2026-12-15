@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import InteractiveCard from "../ui/InteractiveCard";
@@ -10,7 +11,7 @@ import type {
   ServiceSlideData,
   ServicesSectionConfigData,
 } from "../../lib/servicesDefaults";
-import { SERVICE_ICON_OPTIONS } from "./serviceIcons";
+import ServiceBadgeIcon from "./ServiceBadgeIcon";
 
 const glassBtn =
   "inline-flex items-center justify-center rounded-full border border-white/45 bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_8px_24px_rgba(0,0,0,0.22)] backdrop-blur-xl";
@@ -32,6 +33,7 @@ export default function ServicesCarousel({
   forceHoverAll = false,
   onSelectSlide,
 }: ServicesCarouselProps) {
+  const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -94,12 +96,16 @@ export default function ServicesCarousel({
     }
   };
 
-  const handleCardActivate = (id: string) => {
+  const handleCardActivate = (service: ServiceSlideData) => {
     if (previewMode && onSelectSlide) {
-      onSelectSlide(id);
+      onSelectSlide(service.id);
       return;
     }
-    setActiveId((prev) => (prev === id ? null : id));
+    if (service.slug) {
+      router.push(`/services/${service.slug}`);
+      return;
+    }
+    setActiveId((prev) => (prev === service.id ? null : service.id));
   };
 
   const totalSlides = slides.length;
@@ -183,9 +189,6 @@ export default function ServicesCarousel({
             style={{ scrollPaddingLeft: 15 }}
           >
             {slides.map((service, index) => {
-              const IconComponent =
-                SERVICE_ICON_OPTIONS[service.iconName]?.Icon ||
-                SERVICE_ICON_OPTIONS.MonitorSmartphone.Icon;
               const isOpen =
                 forceHoverAll ||
                 hoveredId === service.id ||
@@ -212,16 +215,17 @@ export default function ServicesCarousel({
                       },
                     },
                   }}
-                  role="button"
+                  role="link"
                   tabIndex={0}
+                  aria-label={`Open ${service.title} service page`}
                   aria-expanded={isOpen}
-                  onClick={() => handleCardActivate(service.id)}
+                  onClick={() => handleCardActivate(service)}
                   onMouseEnter={() => setHoveredId(service.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      handleCardActivate(service.id);
+                      handleCardActivate(service);
                     }
                   }}
                   style={{ borderRadius: `${config.cardRadius}px` }}
@@ -301,7 +305,11 @@ export default function ServicesCarousel({
                           isOpen ? "scale-110" : ""
                         }`}
                       >
-                        <IconComponent className="h-5 w-5" />
+                        <ServiceBadgeIcon
+                          iconName={service.iconName}
+                          iconSvg={service.iconSvg}
+                          className="h-5 w-5"
+                        />
                       </div>
                       <span
                         style={{ backdropFilter: `blur(${config.badgeBlur}px)` }}

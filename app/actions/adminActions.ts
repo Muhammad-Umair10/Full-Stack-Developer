@@ -224,6 +224,25 @@ export async function saveServicesSectionAction(
       };
     }
 
+    const { mapServiceSlideRow, serializeServiceSlideForDb } = await import(
+      "../lib/serviceSerialize"
+    );
+    const { slugifyServiceTitle } = await import("../lib/servicesDefaults");
+
+    const normalizedSlugs = slides.map((slide, index) => {
+      const slug =
+        slide.slug.trim() ||
+        slugifyServiceTitle(slide.title) ||
+        `service-${index + 1}`;
+      return slug.toLowerCase();
+    });
+    if (new Set(normalizedSlugs).size !== normalizedSlugs.length) {
+      return {
+        success: false,
+        error: "Each service needs a unique URL slug.",
+      };
+    }
+
     const savedSlides = await prisma.$transaction(async (tx) => {
       await tx.servicesSectionConfig.upsert({
         where: { id: "default" },
@@ -234,35 +253,21 @@ export async function saveServicesSectionAction(
       await tx.serviceSlide.deleteMany();
       const createdRows = [];
       for (let i = 0; i < slides.length; i++) {
-        const s = slides[i];
         const row = await tx.serviceSlide.create({
-          data: {
-            sortOrder: i,
-            iconName: s.iconName,
-            tags: JSON.stringify(s.tags),
-            title: s.title.trim() || "Untitled Service",
-            description: s.description.trim(),
-            ctaUrl: s.ctaUrl.trim() || "#projects",
-            imageUrl: s.imageUrl.trim() || "/assets/website.jfif",
-          },
+          data: serializeServiceSlideForDb(slides[i], i),
         });
-        createdRows.push({
-          id: row.id,
-          sortOrder: row.sortOrder,
-          iconName: row.iconName,
-          tags: parseTechStack(row.tags),
-          title: row.title,
-          description: row.description,
-          ctaUrl: row.ctaUrl,
-          imageUrl: row.imageUrl,
-        });
+        createdRows.push(mapServiceSlideRow(row));
       }
       return createdRows;
     });
 
     updateTag("services");
     revalidatePath("/");
+    revalidatePath("/services");
     revalidatePath("/admin");
+    for (const slide of savedSlides) {
+      revalidatePath(`/services/${slide.slug}`);
+    }
 
     return { success: true, data: savedSlides };
   } catch (error) {
@@ -463,22 +468,20 @@ export async function seedSampleDataAction(): Promise<AdminActionResult> {
         update: { ...DEFAULT_SERVICES_CONFIG },
       });
 
+      const { serializeServiceSlideForDb } = await import(
+        "../lib/serviceSerialize"
+      );
       await prisma.serviceSlide.createMany({
-        data: DEFAULT_SERVICE_SLIDES.map((slide, idx) => ({
-          sortOrder: idx,
-          iconName: slide.iconName,
-          tags: JSON.stringify(slide.tags),
-          title: slide.title,
-          description: slide.description,
-          ctaUrl: slide.ctaUrl,
-          imageUrl: slide.imageUrl,
-        })),
+        data: DEFAULT_SERVICE_SLIDES.map((slide, idx) =>
+          serializeServiceSlideForDb(slide, idx)
+        ),
       });
     }
 
     updateTag("reviews");
     updateTag("services");
     revalidatePath("/");
+    revalidatePath("/services");
     revalidatePath("/admin");
     return { success: true };
   } catch (error) {

@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     agentFeedback: true,
+    serverActions: {
+      // Hero/logo/favicon uploads are sent as base64 data URLs.
+      bodySizeLimit: "8mb",
+    },
   },
   cacheComponents: true,
   partialPrefetching: true,
