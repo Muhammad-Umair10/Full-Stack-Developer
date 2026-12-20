@@ -74,10 +74,11 @@ export async function getBlogCategories(): Promise<BlogCategoryData[]> {
     const rows = await prisma.blogCategory.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     });
-    return rows.length ? rows.map(mapCategory) : DEFAULT_BLOG_CATEGORIES;
+    // Empty DB must return [] so admin never offers fake IDs that fail FK saves.
+    return rows.map(mapCategory);
   } catch (error) {
     console.warn("Blog categories query failed:", error);
-    return DEFAULT_BLOG_CATEGORIES;
+    return [];
   }
 }
 
@@ -107,17 +108,17 @@ export async function getPublishedBlogPosts(): Promise<BlogPostData[]> {
 }
 
 export async function getAllBlogPostsAdmin(): Promise<BlogPostData[]> {
-  if (!isDatabaseConfigured()) return DEFAULT_BLOG_POSTS;
+  if (!isDatabaseConfigured()) return [];
 
   try {
     const rows = await prisma.blogPost.findMany({
       orderBy: [{ updatedAt: "desc" }],
       include: { categories: { include: { category: true } } },
     });
-    return rows.length ? rows.map(mapPost) : DEFAULT_BLOG_POSTS;
+    return rows.map(mapPost);
   } catch (error) {
     console.warn("Admin blog posts query failed:", error);
-    return DEFAULT_BLOG_POSTS;
+    return [];
   }
 }
 

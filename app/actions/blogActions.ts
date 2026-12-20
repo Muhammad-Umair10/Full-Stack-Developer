@@ -98,7 +98,9 @@ export async function saveBlogPostAction(input: {
     const status: BlogStatus =
       input.status === "published" ? "published" : "draft";
     const keywords = input.keywords.map((item) => item.trim()).filter(Boolean);
-    const categoryIds = Array.from(new Set(input.categoryIds.filter(Boolean)));
+    const requestedCategoryIds = Array.from(
+      new Set(input.categoryIds.filter(Boolean))
+    );
 
     const siteAuthor = await prisma.siteSettings.findUnique({
       where: { id: "default" },
@@ -109,6 +111,22 @@ export async function saveBlogPostAction(input: {
       siteAuthor?.mainHeading?.trim() ||
       "Muhammad Umair";
     const authorImageUrl = siteAuthor?.authorImageUrl?.trim() || "";
+
+    const existingCategories =
+      requestedCategoryIds.length > 0
+        ? await prisma.blogCategory.findMany({
+            where: { id: { in: requestedCategoryIds } },
+            select: { id: true },
+          })
+        : [];
+    const categoryIds = existingCategories.map((item) => item.id);
+    if (requestedCategoryIds.length > 0 && categoryIds.length === 0) {
+      return {
+        success: false,
+        error:
+          "Selected categories do not exist in the database. Create them on the Categories page, then try again.",
+      };
+    }
 
     const saved = await prisma.$transaction(async (tx) => {
       let publishedAt: Date | null = null;

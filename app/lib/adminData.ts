@@ -21,7 +21,6 @@ import {
   getBlogCategories,
 } from "./blog";
 import type { BlogCategoryData, BlogPostData } from "./blogDefaults";
-import { DEFAULT_BLOG_CATEGORIES, DEFAULT_BLOG_POSTS } from "./blogDefaults";
 import { getAllPageSeo } from "./seo";
 import type { PageSeoData } from "./seoDefaults";
 import { DEFAULT_PAGE_SEO } from "./seoDefaults";
@@ -135,8 +134,8 @@ export async function getAdminWorkspaceData() {
   let aboutPage: AboutPageData = DEFAULT_ABOUT_PAGE;
   let contactConfig: ContactFormConfigData = DEFAULT_CONTACT_CONFIG;
   let pageSeo: PageSeoData[] = DEFAULT_PAGE_SEO;
-  let blogPosts: BlogPostData[] = DEFAULT_BLOG_POSTS;
-  let blogCategories: BlogCategoryData[] = DEFAULT_BLOG_CATEGORIES;
+  let blogPosts: BlogPostData[] = [];
+  let blogCategories: BlogCategoryData[] = [];
   const homeContent = await getHomeContent();
   let dbConnected = false;
   let dbError: string | undefined;
