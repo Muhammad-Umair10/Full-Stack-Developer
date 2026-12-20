@@ -192,10 +192,17 @@ export async function saveBlogPostAction(input: {
     };
   } catch (error) {
     console.error("Failed to save blog post:", error);
+    const detail =
+      error instanceof Error && error.message ? error.message : "";
+    const missingTable =
+      /does not exist|Unknown (arg|table|column)|P2021|P2022/i.test(detail);
     return {
       success: false,
-      error:
-        "Could not save blog post. Run `npx prisma db push` if tables are missing.",
+      error: missingTable
+        ? "Blog tables are missing on this database. Set Vercel DATABASE_URL to your Neon URL, run `npx prisma db push` locally against that URL, then redeploy."
+        : detail
+          ? `Could not save blog post: ${detail.slice(0, 240)}`
+          : "Could not save blog post.",
     };
   }
 }
