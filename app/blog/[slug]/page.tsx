@@ -11,8 +11,14 @@ type BlogDetailProps = {
   params: Promise<{ slug: string }>;
 };
 
+const PLACEHOLDER_SLUG = "__placeholder__";
+
 export async function generateStaticParams() {
   const posts = await getPublishedBlogPosts();
+  // Cache Components requires at least one param for build-time validation.
+  if (posts.length === 0) {
+    return [{ slug: PLACEHOLDER_SLUG }];
+  }
   return posts.map((post) => ({ slug: post.slug }));
 }
 
@@ -20,10 +26,12 @@ export async function generateMetadata({
   params,
 }: BlogDetailProps): Promise<Metadata> {
   const { slug } = await params;
-  const [post, { site }] = await Promise.all([
-    getBlogPostBySlug(slug),
-    getHomeContent(),
-  ]);
+  const { site } = await getHomeContent();
+  if (slug === PLACEHOLDER_SLUG) {
+    return { title: `Blog | ${site.mainHeading}` };
+  }
+
+  const post = await getBlogPostBySlug(slug);
 
   if (!post) {
     return { title: `Blog | ${site.mainHeading}` };
@@ -54,6 +62,8 @@ export async function generateMetadata({
 
 export default async function BlogDetailPage({ params }: BlogDetailProps) {
   const { slug } = await params;
+  if (slug === PLACEHOLDER_SLUG) notFound();
+
   const [post, { site }] = await Promise.all([
     getBlogPostBySlug(slug),
     getHomeContent(),
