@@ -128,54 +128,65 @@ export async function saveBlogPostAction(input: {
       };
     }
 
-    const saved = await prisma.$transaction(async (tx) => {
-      let publishedAt: Date | null = null;
-      if (status === "published") {
-        if (input.id) {
-          const existing = await tx.blogPost.findUnique({
-            where: { id: input.id },
-            select: { publishedAt: true },
-          });
-          publishedAt = existing?.publishedAt ?? new Date();
-        } else {
-          publishedAt = new Date();
-        }
-      }
-
-      const baseData = {
-        title,
-        slug,
-        description,
-        contentHtml: input.contentHtml || "<p></p>",
-        coverImageUrl: input.coverImageUrl.trim(),
-        keywordsJson: JSON.stringify(keywords),
-        status,
-        authorName,
-        authorImageUrl,
-        publishedAt,
-      };
-
-      const post = input.id
-        ? await tx.blogPost.update({
-            where: { id: input.id },
-            data: baseData,
-          })
-        : await tx.blogPost.create({ data: baseData });
-
-      await tx.blogPostCategory.deleteMany({ where: { postId: post.id } });
-      if (categoryIds.length) {
-        await tx.blogPostCategory.createMany({
-          data: categoryIds.map((categoryId) => ({
-            postId: post.id,
-            categoryId,
-          })),
+    let publishedAt: Date | null = null;
+    if (status === "published") {
+      if (input.id) {
+        const existing = await prisma.blogPost.findUnique({
+          where: { id: input.id },
+          select: { publishedAt: true },
         });
+        publishedAt = existing?.publishedAt ?? new Date();
+      } else {
+        publishedAt = new Date();
       }
+    }
 
-      return tx.blogPost.findUniqueOrThrow({
-        where: { id: post.id },
-        include: { categories: { include: { category: true } } },
-      });
+    const baseData = {
+      title,
+      slug,
+      description,
+      contentHtml: input.contentHtml || "<p></p>",
+      coverImageUrl: input.coverImageUrl.trim(),
+      keywordsJson: JSON.stringify(keywords),
+      status,
+      authorName,
+      authorImageUrl,
+      publishedAt,
+    };
+
+    // Keep the interactive transaction short: large cover/content payloads
+    // on remote Postgres can exceed the default 5s timeout.
+    const postId = await prisma.$transaction(
+      async (tx) => {
+        const post = input.id
+          ? await tx.blogPost.update({
+              where: { id: input.id },
+              data: baseData,
+              select: { id: true },
+            })
+          : await tx.blogPost.create({
+              data: baseData,
+              select: { id: true },
+            });
+
+        await tx.blogPostCategory.deleteMany({ where: { postId: post.id } });
+        if (categoryIds.length) {
+          await tx.blogPostCategory.createMany({
+            data: categoryIds.map((categoryId) => ({
+              postId: post.id,
+              categoryId,
+            })),
+          });
+        }
+
+        return post.id;
+      },
+      { maxWait: 10_000, timeout: 30_000 }
+    );
+
+    const saved = await prisma.blogPost.findUniqueOrThrow({
+      where: { id: postId },
+      include: { categories: { include: { category: true } } },
     });
 
     revalidateBlog(saved.slug);
