@@ -97,13 +97,10 @@ export async function getPublishedBlogPosts(): Promise<BlogPostData[]> {
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
       include: { categories: { include: { category: true } } },
     });
-    if (!rows.length) {
-      return DEFAULT_BLOG_POSTS.filter((post) => post.status === "published");
-    }
     return rows.map(mapPost);
   } catch (error) {
     console.warn("Blog posts query failed:", error);
-    return DEFAULT_BLOG_POSTS.filter((post) => post.status === "published");
+    return [];
   }
 }
 
@@ -147,10 +144,7 @@ export async function getBlogPostBySlug(
     return mapPost(row);
   } catch (error) {
     console.warn("Blog post by slug query failed:", error);
-    return (
-      DEFAULT_BLOG_POSTS.find((post) => post.slug === slug && post.status === "published") ??
-      null
-    );
+    return null;
   }
 }
 
